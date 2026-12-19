@@ -42,7 +42,11 @@ export async function* streamToAsyncIterator<T, E>(
 		// resource-backed streams) closes the announced Rust resource.
 		// Completed streams just release the lock.
 		if (!finished) {
-			reader.cancel().catch(() => {});
+			// Await the cancel: the scope teardown it triggers (unlisten,
+			// channel unregister, resource close, cancel command) must finish
+			// before the consumer's `for await` returns. Firing it and moving
+			// on lets an unmount or an app quit drop the close on the floor.
+			await reader.cancel().catch(() => {});
 		} else {
 			reader.releaseLock();
 		}

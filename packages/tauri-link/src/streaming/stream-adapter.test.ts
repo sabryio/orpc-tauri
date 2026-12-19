@@ -39,6 +39,36 @@ describe("streamToAsyncIterator", () => {
 		expect(results).toEqual([2, 4, 6]);
 	});
 
+	it("finishes teardown before the consumer's for-await returns", async () => {
+		const order: string[] = [];
+		// Async on purpose: the real teardown invokes Rust (close / cancel),
+		// so a fire-and-forget cancel lets the consumer move on while the
+		// close is still in flight.
+		const stream = Stream.make(1, 2, 3).pipe(
+			Stream.ensuring(
+				Effect.promise(
+					() =>
+						new Promise<void>((resolve) =>
+							setTimeout(() => {
+								order.push("teardown");
+								resolve();
+							}, 10),
+						),
+				),
+			),
+		);
+
+		for await (const value of streamToAsyncIterator(stream)) {
+			order.push(`value:${value}`);
+			break;
+		}
+		order.push("after");
+
+		// A cancel that is fired but not awaited lets the consumer continue
+		// (unmount, window close, app quit) while the close is still in flight.
+		expect(order).toEqual(["value:1", "teardown", "after"]);
+	});
+
 	it("should propagate stream errors", async () => {
 		const stream = Stream.make(1, 2).pipe(
 			Stream.flatMap((n) =>
