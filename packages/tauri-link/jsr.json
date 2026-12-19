@@ -15,7 +15,6 @@
 		"effect/*": "npm:effect@4.2.1/*"
 	},
 	"publish": {
-		"include": ["dist", "README.md", "LICENSE"],
-		"exclude": ["!dist"]
+		"include": ["dist", "README.md", "LICENSE"]
 	}
 }
