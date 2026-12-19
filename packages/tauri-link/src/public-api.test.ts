@@ -408,11 +408,10 @@ describe("TauriLink public API", () => {
 			await session.next();
 
 			await expect(session.send({ text: "hi" })).rejects.toMatchObject({
-				// The Tauri code isn't an oRPC standard code → the converter's
-				// fallback keeps it in `data.originalCode`.
-				code: "INTERNAL_SERVER_ERROR",
+				// Rust owns the code: it crosses the IPC boundary verbatim, so a
+				// contract that declares VALIDATION_ERROR can narrow on it.
+				code: "VALIDATION_ERROR",
 				message: "text too long",
-				data: { originalCode: "VALIDATION_ERROR", data: undefined },
 			});
 			expect(invocations).toContainEqual({ command: "chat_session_send" });
 		});
