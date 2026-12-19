@@ -22,6 +22,7 @@ export type { RustResourceHandle } from "./resource-handle";
  * and the `tauri.resource()` metadata helper for lifecycle details.
  */
 export { asResourceHandle } from "./resource-handle";
+export type { InvokeFn } from "./services/invoker";
 export type { SimpleLogger } from "./services/logger";
 // Export simple logger classes and type
 export { ConsoleLogger, NoopLogger } from "./services/logger";

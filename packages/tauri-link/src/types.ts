@@ -139,10 +139,14 @@ export interface CallOptions<TContext = unknown> {
 export interface TauriLinkOptions<TContext = unknown> {
 	logger?: import("./services/logger").SimpleLogger;
 	eventNameStrategy?: import("./streaming/event-name-strategy").EventNameStrategy;
-	invoke?: <T = unknown>(
-		command: string,
-		args?: Record<string, unknown>,
-	) => Promise<T>;
+	/**
+	 * Replaces the Tauri IPC call — the seam that makes the link testable
+	 * without launching a Tauri app, and the reason its tests can run in Node.
+	 *
+	 * Same role the fetch adapter plays for `OpenAPILink`. Everything else
+	 * (command derivation, streaming, error mapping) stays the link's.
+	 */
+	invoke?: import("./services/invoker").InvokeFn;
 	/**
 	 * Link-level request context defaults — the IPC analog of static headers.
 	 * A static object, or a function re-evaluated per call (for dynamic
