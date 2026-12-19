@@ -9,6 +9,7 @@ use tauri::ipc::{Channel, InvokeResponseBody};
 /// envelope `{ input: { path } }` (the wrapper key names the command arg, so
 /// fields live flat here).
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RawDownloadInput {
     pub path: String,
 }

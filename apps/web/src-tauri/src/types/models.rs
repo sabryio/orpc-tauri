@@ -16,6 +16,7 @@ pub struct PingResponse {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CreatePlanetInput {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -23,16 +24,19 @@ pub struct CreatePlanetInput {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct FindPlanetInput {
     pub id: i32,
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DeletePlanetInput {
     pub id: i32,
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ListPlanetsPaginatedInput {
     pub limit: i32,
     #[serde(skip_serializing_if = "Option::is_none")]

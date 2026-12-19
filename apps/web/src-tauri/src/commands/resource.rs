@@ -34,6 +34,7 @@ pub struct ResourceRef {
 /// Object form the typed client sends for a handle (`{ rid: 1 }`) — matches
 /// `RustResourceHandle` on the JS side.
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct HandleInput {
     pub rid: u32,
 }
@@ -100,6 +101,7 @@ impl Resource for DatabaseConn {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DbOpenInput {
     pub path: String,
 }
@@ -114,6 +116,7 @@ pub async fn db_open(input: DbOpenInput, app: AppHandle) -> Result<ResourceRef, 
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DbQueryInput {
     pub handle: HandleInput,
     pub sql: String,
@@ -131,6 +134,7 @@ pub async fn db_query(input: DbQueryInput, app: AppHandle) -> Result<Vec<Planet>
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DbCloseInput {
     pub handle: HandleInput,
 }
@@ -173,6 +177,7 @@ impl Resource for TransferHandle {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ResourceDownloadInput {
     /// Total bytes to generate (demo command — no real file I/O).
     /// Capped at 2 MB server-side regardless of the requested value.
