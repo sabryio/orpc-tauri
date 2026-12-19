@@ -65,6 +65,7 @@
 	},
 	"devDependencies": {
 		"@effect/language-service": "^0.87.3",
+		"@orpc/contract": "2.0.0-beta.55",
 		"@tauri-apps/api": "^2.13.0",
 		"@types/node": "^26.6.12",
 		"effect": "^4.2.1",
