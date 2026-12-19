@@ -268,7 +268,6 @@ describe("createEventStream", () => {
 
 		// Check that metadata symbol is attached (old implementation behavior)
 		const meta = (value as Record<symbol, EventMeta>)[EVENT_META_SYMBOL];
-		expect(meta).toBeDefined();
 		expect(meta.id).toBe("event-42");
 		expect(meta.retry).toBe(3000);
 	});

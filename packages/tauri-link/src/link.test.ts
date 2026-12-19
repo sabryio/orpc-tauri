@@ -74,7 +74,7 @@ describe("EffectTauriLink", () => {
 	});
 
 	describe("stream", () => {
-		it("should create event stream without errors", () => {
+		it("should create event stream without errors", async () => {
 			const mockInvoker = Layer.succeed(
 				TauriInvoker,
 				TauriInvoker.of({
@@ -85,7 +85,11 @@ describe("EffectTauriLink", () => {
 			const mockListener = Layer.succeed(
 				TauriListener,
 				TauriListener.of({
-					listen: () => Effect.void,
+					listen: <T>(event: string, handler: (payload: T) => void) =>
+						Effect.sync(() => {
+							// Close the stream immediately: the done event carries no data.
+							if (event.endsWith(":done")) handler({} as T);
+						}),
 				}),
 			);
 
@@ -120,9 +124,13 @@ describe("EffectTauriLink", () => {
 				mockLayer,
 			);
 
-			// Just verify the stream generator was created
-			expect(stream).toBeDefined();
 			expect(typeof stream[Symbol.asyncIterator]).toBe("function");
+
+			// Runnable, not merely defined: the listener closes the stream, so
+			// iterating it must terminate with no values rather than hang.
+			const values: unknown[] = [];
+			for await (const value of stream) values.push(value);
+			expect(values).toEqual([]);
 		});
 
 		it("fires the inactivity timeout when no values arrive in time", async () => {
