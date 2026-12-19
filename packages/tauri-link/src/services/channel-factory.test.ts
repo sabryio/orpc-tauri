@@ -1,9 +1,9 @@
 import { Channel } from "@tauri-apps/api/core";
 import { Cause, Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import { TauriInvokeError } from "../errors";
-import { TauriChannelFactory } from "./channel-factory";
-import { createMockChannelFactory } from "../testing/mock-services";
+import { TauriInvokeError } from "../errors.ts";
+import { TauriChannelFactory } from "./channel-factory.ts";
+import { createMockChannelFactory } from "../testing/mock-services.ts";
 
 describe("TauriChannelFactory", () => {
   it("should successfully create a channel", async () => {

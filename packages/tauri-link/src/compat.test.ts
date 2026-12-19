@@ -2,7 +2,7 @@ import { oc } from "@orpc/contract";
 import { createORPCClient } from "@orpc/client";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { TauriLink } from "./public-api";
+import { TauriLink } from "./public-api.ts";
 
 /**
  * The package must work against whatever `@orpc/client` the *app* installs —

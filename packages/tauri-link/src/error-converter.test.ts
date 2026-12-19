@@ -1,6 +1,6 @@
 import { ORPCError } from "@orpc/client";
 import { describe, expect, it } from "vitest";
-import { toORPCError } from "./error-converter";
+import { toORPCError } from "./error-converter.ts";
 
 /**
  * The Rust side is the source of truth for the error codes a contract

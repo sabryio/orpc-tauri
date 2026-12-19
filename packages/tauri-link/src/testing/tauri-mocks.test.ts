@@ -1,6 +1,6 @@
 import { Channel } from "@tauri-apps/api/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { installTauriMocks, resetTauriMocks } from "./tauri-mocks";
+import { installTauriMocks, resetTauriMocks } from "./tauri-mocks.ts";
 
 afterEach(() => resetTauriMocks());
 

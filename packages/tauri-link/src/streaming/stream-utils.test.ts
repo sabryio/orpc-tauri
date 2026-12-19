@@ -1,9 +1,9 @@
 import { Cause, Context, Data, Effect, Layer, Stream } from "effect";
 import { describe, expect, it } from "vitest";
-import { StreamError, TauriInvokeError } from "../errors";
-import { TauriInvoker } from "../services/invoker";
-import { streamToAsyncIterator } from "./stream-adapter";
-import { createQueueStream, forkInvoke } from "./stream-utils";
+import { StreamError, TauriInvokeError } from "../errors.ts";
+import { TauriInvoker } from "../services/invoker.ts";
+import { streamToAsyncIterator } from "./stream-adapter.ts";
+import { createQueueStream, forkInvoke } from "./stream-utils.ts";
 
 describe("stream-utils", () => {
 	describe("createQueueStream", () => {

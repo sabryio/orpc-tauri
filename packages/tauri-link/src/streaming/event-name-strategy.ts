@@ -1,4 +1,4 @@
-import { SSE_EVENT_SUFFIXES } from "../constants";
+import { SSE_EVENT_SUFFIXES } from "../constants.ts";
 
 /**
  * Event names for SSE streaming (data, error, done).

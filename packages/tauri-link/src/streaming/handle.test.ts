@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HANDLE_PREFIX, parseHandleEnvelope } from "./handle";
+import { HANDLE_PREFIX, parseHandleEnvelope } from "./handle.ts";
 
 describe("parseHandleEnvelope", () => {
 	it("parses the standard handle:<rid> convention", () => {

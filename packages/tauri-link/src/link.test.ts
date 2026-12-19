@@ -1,10 +1,10 @@
 import { Effect, Layer } from "effect";
 import { describe, expect, it } from "vitest";
-import { TauriInvokeError } from "./errors";
-import { EffectTauriLink } from "./link";
-import { TauriChannelFactory } from "./services/channel-factory";
-import { TauriInvoker } from "./services/invoker";
-import { TauriListener } from "./services/listener";
+import { TauriInvokeError } from "./errors.ts";
+import { EffectTauriLink } from "./link.ts";
+import { TauriChannelFactory } from "./services/channel-factory.ts";
+import { TauriInvoker } from "./services/invoker.ts";
+import { TauriListener } from "./services/listener.ts";
 
 describe("EffectTauriLink", () => {
 	describe("call", () => {

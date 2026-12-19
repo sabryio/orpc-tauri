@@ -85,7 +85,7 @@ deno add jsr:@sabryio/orpc-tauri
 bunx jsr add @sabryio/orpc-tauri
 ```
 
-JSR is the only channel this package is published to. There is no npm release, so `npm install @sabryio/orpc-tauri` resolves nothing today — the `jsr` commands above are the whole install. JSR serves the compiled `dist` output, which is what Node and Bun consumers receive through the JSR proxy as well.
+JSR is the only channel this package is published to. There is no npm release, so `npm install @sabryio/orpc-tauri` resolves nothing today — the `jsr` commands above are the whole install. JSR serves the TypeScript source, which Deno consumes directly and the JSR-to-npm proxy transpiles for Node and Bun.
 
 ## Quick Start
 

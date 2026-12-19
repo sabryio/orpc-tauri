@@ -2,7 +2,7 @@ import { oc } from "@orpc/contract";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { ProcedureResolver } from "./resolvers/procedure-resolver";
+import { ProcedureResolver } from "./resolvers/procedure-resolver.ts";
 
 /**
  * The link's security model (README, "Security model") rests on one property

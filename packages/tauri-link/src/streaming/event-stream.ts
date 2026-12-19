@@ -1,10 +1,10 @@
 import { Effect, type Stream } from "effect";
-import type { StreamError } from "../errors";
-import type { TauriInvoker } from "../services/invoker";
-import { TauriListener } from "../services/listener";
-import { parseProgress } from "./progress";
-import type { ProgressInfo } from "./progress-types";
-import { attachEventMeta, type SseEvent } from "./sse-types";
+import type { StreamError } from "../errors.ts";
+import type { TauriInvoker } from "../services/invoker.ts";
+import { TauriListener } from "../services/listener.ts";
+import { parseProgress } from "./progress.ts";
+import type { ProgressInfo } from "./progress-types.ts";
+import { attachEventMeta, type SseEvent } from "./sse-types.ts";
 import {
 	captureHandleAnnouncement,
 	createQueueStream,
@@ -12,7 +12,7 @@ import {
 	type ResourceRidSlot,
 	type StreamLifecycle,
 	streamTeardown,
-} from "./stream-utils";
+} from "./stream-utils.ts";
 
 /**
  * Configuration for SSE event streaming.

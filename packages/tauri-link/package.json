@@ -52,8 +52,9 @@
 		"build": "tsc --project tsconfig.build.json",
 		"clean": "rm -rf dist",
 		"pack:dry": "npm pack --dry-run",
-		"release:pack": "npm pack",
 		"prepublishOnly": "bun run clean && bun run build && bun run test",
+		"publish:jsr:dry": "jsr publish --dry-run --allow-slow-types",
+		"release:pack": "npm pack",
 		"test": "vitest run",
 		"test:watch": "vitest"
 	},

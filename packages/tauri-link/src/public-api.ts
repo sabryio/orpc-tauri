@@ -1,23 +1,23 @@
 import { Effect, Layer } from "effect";
-import { injectContextArg, resolveCallContext } from "./call-context";
-import { camelCase } from "./casing";
-import { DEFAULT_PARAMS, GLOBAL_EVENT_NAMES } from "./constants";
-import { toORPCError } from "./error-converter";
-import type { ContractValidationError } from "./errors";
-import { AbortError, TimeoutError } from "./errors";
-import type { StreamConfig } from "./link";
-import { EffectTauriLink } from "./link";
-import { validateContract } from "./resolvers/contract-validator";
-import { ProcedureResolver } from "./resolvers/procedure-resolver";
-import type { RustResourceHandle } from "./resource-handle";
-import type { StreamLifecycle } from "./streaming/stream-utils";
-import { fromCustomInvoke, TauriInvokerLive } from "./services/invoker";
-import { ConsoleLoggerLive, fromSimpleLogger, Logger } from "./services/logger";
-import { closeResource } from "./services/resource";
-import type { EventNameStrategy } from "./streaming/event-name-strategy";
-import { DefaultEventNameStrategy } from "./streaming/event-name-strategy";
-import { makeProgressParser } from "./streaming/progress";
-import type { ProgressInfo } from "./streaming/progress-types";
+import { injectContextArg, resolveCallContext } from "./call-context.ts";
+import { camelCase } from "./casing.ts";
+import { DEFAULT_PARAMS, GLOBAL_EVENT_NAMES } from "./constants.ts";
+import { toORPCError } from "./error-converter.ts";
+import type { ContractValidationError } from "./errors.ts";
+import { AbortError, TimeoutError } from "./errors.ts";
+import type { StreamConfig } from "./link.ts";
+import { EffectTauriLink } from "./link.ts";
+import { validateContract } from "./resolvers/contract-validator.ts";
+import { ProcedureResolver } from "./resolvers/procedure-resolver.ts";
+import type { RustResourceHandle } from "./resource-handle.ts";
+import type { StreamLifecycle } from "./streaming/stream-utils.ts";
+import { fromCustomInvoke, TauriInvokerLive } from "./services/invoker.ts";
+import { ConsoleLoggerLive, fromSimpleLogger, Logger } from "./services/logger.ts";
+import { closeResource } from "./services/resource.ts";
+import type { EventNameStrategy } from "./streaming/event-name-strategy.ts";
+import { DefaultEventNameStrategy } from "./streaming/event-name-strategy.ts";
+import { makeProgressParser } from "./streaming/progress.ts";
+import type { ProgressInfo } from "./streaming/progress-types.ts";
 import type {
 	CallOptions,
 	Contract,
@@ -26,7 +26,7 @@ import type {
 	TauriLinkOptions,
 	TauriResourceConfig,
 	TauriTransportConfig,
-} from "./types";
+} from "./types.ts";
 
 /**
  * Named boundary cast for streaming returns.

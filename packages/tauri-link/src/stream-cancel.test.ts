@@ -2,9 +2,9 @@ import { asyncIteratorObject, oc } from "@orpc/contract";
 import { createORPCClient } from "@orpc/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { tauri } from "./metadata";
-import { TauriLink } from "./public-api";
-import { installTauriMocks, resetTauriMocks } from "./testing/tauri-mocks";
+import { tauri } from "./metadata.ts";
+import { TauriLink } from "./public-api.ts";
+import { installTauriMocks, resetTauriMocks } from "./testing/tauri-mocks.ts";
 
 afterEach(() => resetTauriMocks());
 

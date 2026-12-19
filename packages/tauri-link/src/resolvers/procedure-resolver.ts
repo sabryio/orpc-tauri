@@ -1,14 +1,14 @@
 import { Effect } from "effect";
-import { METADATA_KEYS, ORPC_SYMBOLS } from "../constants";
-import { MissingCommandMetadataError, ProcedureNotFoundError } from "../errors";
-import { extractTauriMeta } from "../metadata";
+import { METADATA_KEYS, ORPC_SYMBOLS } from "../constants.ts";
+import { MissingCommandMetadataError, ProcedureNotFoundError } from "../errors.ts";
+import { extractTauriMeta } from "../metadata.ts";
 import type {
 	Contract,
 	ORPCMeta,
 	TauriCancelConfig,
 	TauriResourceConfig,
 	TauriTransportConfig,
-} from "../types";
+} from "../types.ts";
 
 /**
  * Resolves procedure metadata from contract paths.

@@ -137,3 +137,12 @@ _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a 
 Several fixes on `fix/link-correctness` carry their test in the same commit as the fix. Reverting one of those removes the proof along with the change, so the suite goes green-with-fewer-files rather than red. Concretely: reverting the late-envelope measurement commit runs 25 files instead of 26 and reports no failure. If you are reverting to confirm a fix bites, check the file count as well as the failure count, and read the commit's own diff to see whether it added the test.
 
 Three instances of this shape were found while building the branch. Two other tests (`public-api.test.ts`, `event-stream.test.ts`) are contract tests that pin behaviour which was itself the bug, and are labelled as such in their commit messages.
+
+## Two publish shapes, one source tree
+
+- **JSR** publishes the TypeScript source: `jsr.json` exports point at `src/*.ts` and `publish.include` is `src`. Relative imports in `src` therefore carry explicit `.ts` extensions, which Deno requires.
+- **npm** publishes the build: `package.json` exports point at `dist`, produced by `tsc --project tsconfig.build.json`. `allowImportingTsExtensions` plus `rewriteRelativeImportExtensions` in `tsconfig.json` rewrite those `.ts` specifiers to `.js` on emit, so the npm output stays ordinary ESM with explicit extensions.
+
+Consequence: do not "tidy" a relative import back to an extensionless one, and do not remove `rewriteRelativeImportExtensions` — either breaks one of the two channels.
+
+`jsr publish` currently needs `--allow-slow-types` (see `publish:jsr:dry`): ten symbols in the public API are Effect `Context.Service` and `Data.TaggedError` expressions whose types the JSR analyzer will not infer without running the checker. Publishing works; automatic `.d.ts` generation for Node and faster consumer type-checking do not. Fixing them is its own piece of work.

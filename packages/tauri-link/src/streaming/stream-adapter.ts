@@ -1,5 +1,5 @@
 import { Context, Stream } from "effect";
-import { toORPCError } from "../error-converter";
+import { toORPCError } from "../error-converter.ts";
 
 /**
  * Converts an Effect.Stream into an AsyncIterableIterator for the public API.

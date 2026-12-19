@@ -1,10 +1,10 @@
 import type { Channel } from "@tauri-apps/api/core";
 import { Effect, Exit, Layer, Stream } from "effect";
 import { describe, expect, it, vi } from "vitest";
-import { TauriChannelFactory } from "../services/channel-factory";
-import { TauriInvoker } from "../services/invoker";
-import { createChannelStream } from "./channel-stream";
-import type { ProgressInfo } from "./progress-types";
+import { TauriChannelFactory } from "../services/channel-factory.ts";
+import { TauriInvoker } from "../services/invoker.ts";
+import { createChannelStream } from "./channel-stream.ts";
+import type { ProgressInfo } from "./progress-types.ts";
 
 describe("createChannelStream", () => {
 	it("should emit messages from channel", async () => {

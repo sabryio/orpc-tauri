@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ProcedureResolver } from "./resolvers/procedure-resolver";
+import { ProcedureResolver } from "./resolvers/procedure-resolver.ts";
 
 /**
  * Streaming detection reads a symbol oRPC puts on the output schema's

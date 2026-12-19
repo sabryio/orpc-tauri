@@ -1,10 +1,10 @@
 import { Effect, Layer, Stream } from "effect";
 import { describe, expect, it } from "vitest";
-import { TauriInvoker } from "../services/invoker";
-import { TauriListener } from "../services/listener";
-import { createEventStream, type EventStreamConfig } from "./event-stream";
-import type { ProgressInfo } from "./progress-types";
-import { EVENT_META_SYMBOL, type EventMeta, type SseEvent } from "./sse-types";
+import { TauriInvoker } from "../services/invoker.ts";
+import { TauriListener } from "../services/listener.ts";
+import { createEventStream, type EventStreamConfig } from "./event-stream.ts";
+import type { ProgressInfo } from "./progress-types.ts";
+import { EVENT_META_SYMBOL, type EventMeta, type SseEvent } from "./sse-types.ts";
 
 describe("createEventStream", () => {
 	it("should emit data events from the stream", async () => {

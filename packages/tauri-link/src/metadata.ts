@@ -1,6 +1,6 @@
-import { camelCase } from "./casing";
-import { METADATA_KEYS } from "./constants";
-import type { MetaPlugin, TauriMeta, TauriTransportConfig } from "./types";
+import { camelCase } from "./casing.ts";
+import { METADATA_KEYS } from "./constants.ts";
+import type { MetaPlugin, TauriMeta, TauriTransportConfig } from "./types.ts";
 
 // ============================================================================
 // Merge Logic

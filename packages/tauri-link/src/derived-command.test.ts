@@ -1,9 +1,9 @@
 import { Effect, Exit } from "effect";
 import { describe, expect, it } from "vitest";
-import { ContractValidationError } from "./errors";
-import { tauri } from "./metadata";
-import { validateContract } from "./resolvers/contract-validator";
-import { ProcedureResolver } from "./resolvers/procedure-resolver";
+import { ContractValidationError } from "./errors.ts";
+import { tauri } from "./metadata.ts";
+import { validateContract } from "./resolvers/contract-validator.ts";
+import { ProcedureResolver } from "./resolvers/procedure-resolver.ts";
 
 /**
  * Minimal procedure shape mirroring what octave oRPC attaches to contract

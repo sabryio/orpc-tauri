@@ -1,5 +1,5 @@
 import type { ORPCError, ORPCErrorCode } from "@orpc/client";
-import type { ChannelProgressConfig } from "./streaming/progress-types";
+import type { ChannelProgressConfig } from "./streaming/progress-types.ts";
 
 export type Contract = Record<string, unknown>;
 
@@ -132,13 +132,13 @@ export interface CallOptions<TContext = unknown> {
 	 * (channel-mode and listen-mode).
 	 */
 	onProgress?: (
-		info: import("./streaming/progress-types").ProgressInfo,
+		info: import("./streaming/progress-types.ts").ProgressInfo,
 	) => void;
 }
 
 export interface TauriLinkOptions<TContext = unknown> {
-	logger?: import("./services/logger").SimpleLogger;
-	eventNameStrategy?: import("./streaming/event-name-strategy").EventNameStrategy;
+	logger?: import("./services/logger.ts").SimpleLogger;
+	eventNameStrategy?: import("./streaming/event-name-strategy.ts").EventNameStrategy;
 	/**
 	 * Replaces the Tauri IPC call — the seam that makes the link testable
 	 * without launching a Tauri app, and the reason its tests can run in Node.
@@ -146,7 +146,7 @@ export interface TauriLinkOptions<TContext = unknown> {
 	 * Same role the fetch adapter plays for `OpenAPILink`. Everything else
 	 * (command derivation, streaming, error mapping) stays the link's.
 	 */
-	invoke?: import("./services/invoker").InvokeFn;
+	invoke?: import("./services/invoker.ts").InvokeFn;
 	/**
 	 * Link-level request context defaults — the IPC analog of static headers.
 	 * A static object, or a function re-evaluated per call (for dynamic
@@ -200,7 +200,7 @@ export interface DuplexOptions<TContext = unknown> {
 	 * control envelopes on the session's Rust→JS stream.
 	 */
 	onProgress?: (
-		info: import("./streaming/progress-types").ProgressInfo,
+		info: import("./streaming/progress-types.ts").ProgressInfo,
 	) => void;
 	/**
 	 * Request context — resolved and injected exactly like every other

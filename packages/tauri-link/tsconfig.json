@@ -1,19 +1,31 @@
 {
-  "$schema": "../../node_modules/@effect/tsgo/schema.json",
-  "compilerOptions": {
-    "target": "ES2022",
-    "module": "ESNext",
-    "lib": ["ES2022", "DOM"],
-    "moduleResolution": "bundler",
-    "strict": true,
-    "skipLibCheck": true,
-    "esModuleInterop": true,
-    "resolveJsonModule": true,
-    "isolatedModules": true,
-    "plugins": [
-      { "name": "@effect/language-service" }
-    ]
-  },
-  "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist"]
+	"$schema": "../../node_modules/@effect/tsgo/schema.json",
+	"compilerOptions": {
+		"target": "ES2022",
+		"module": "ESNext",
+		"lib": [
+			"ES2022",
+			"DOM"
+		],
+		"moduleResolution": "bundler",
+		"strict": true,
+		"skipLibCheck": true,
+		"esModuleInterop": true,
+		"resolveJsonModule": true,
+		"isolatedModules": true,
+		"plugins": [
+			{
+				"name": "@effect/language-service"
+			}
+		],
+		"allowImportingTsExtensions": true,
+		"rewriteRelativeImportExtensions": true
+	},
+	"include": [
+		"src/**/*"
+	],
+	"exclude": [
+		"node_modules",
+		"dist"
+	]
 }

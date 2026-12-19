@@ -1,9 +1,9 @@
 import { Cause, Effect, Exit, Queue, Stream } from "effect";
 import type { Scope } from "effect/Scope";
-import { StreamError } from "../errors";
-import { TauriInvoker } from "../services/invoker";
-import { closeResource } from "../services/resource";
-import { parseHandleEnvelope } from "./handle";
+import { StreamError } from "../errors.ts";
+import { TauriInvoker } from "../services/invoker.ts";
+import { closeResource } from "../services/resource.ts";
+import { parseHandleEnvelope } from "./handle.ts";
 
 /**
  * Queue emitter interface for abstracting queue operations.

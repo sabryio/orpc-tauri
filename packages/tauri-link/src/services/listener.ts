@@ -1,7 +1,7 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { Context, Effect, Layer } from "effect";
 import type { Scope } from "effect/Scope";
-import { TauriListenError } from "../errors";
+import { TauriListenError } from "../errors.ts";
 
 /**
  * Service for listening to Tauri events with automatic cleanup via Scope.

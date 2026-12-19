@@ -1,18 +1,18 @@
 import { Effect, Layer, Stream } from "effect";
-import { AbortError, type StreamError, TimeoutError } from "./errors";
+import { AbortError, type StreamError, TimeoutError } from "./errors.ts";
 import {
 	type TauriChannelFactory,
 	TauriChannelFactoryLive,
-} from "./services/channel-factory";
-import { TauriInvoker, TauriInvokerLive } from "./services/invoker";
-import { type TauriListener, TauriListenerLive } from "./services/listener";
-import { ConsoleLoggerLive } from "./services/logger";
-import { createChannelStream } from "./streaming/channel-stream";
-import type { EventStreamConfig } from "./streaming/event-stream";
-import { createEventStream } from "./streaming/event-stream";
-import type { ProgressInfo } from "./streaming/progress-types";
-import type { StreamLifecycle } from "./streaming/stream-utils";
-import { streamToAsyncIterator } from "./streaming/stream-adapter";
+} from "./services/channel-factory.ts";
+import { TauriInvoker, TauriInvokerLive } from "./services/invoker.ts";
+import { type TauriListener, TauriListenerLive } from "./services/listener.ts";
+import { ConsoleLoggerLive } from "./services/logger.ts";
+import { createChannelStream } from "./streaming/channel-stream.ts";
+import type { EventStreamConfig } from "./streaming/event-stream.ts";
+import { createEventStream } from "./streaming/event-stream.ts";
+import type { ProgressInfo } from "./streaming/progress-types.ts";
+import type { StreamLifecycle } from "./streaming/stream-utils.ts";
+import { streamToAsyncIterator } from "./streaming/stream-adapter.ts";
 
 /**
  * Transport mode for streaming operations.

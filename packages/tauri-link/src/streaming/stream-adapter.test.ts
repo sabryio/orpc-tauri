@@ -1,7 +1,7 @@
 import { Effect, Stream } from "effect";
 import { describe, expect, it } from "vitest";
-import { StreamError, TimeoutError } from "../errors";
-import { streamToAsyncIterator } from "./stream-adapter";
+import { StreamError, TimeoutError } from "../errors.ts";
+import { streamToAsyncIterator } from "./stream-adapter.ts";
 
 describe("streamToAsyncIterator", () => {
 	it("should convert a simple stream to async iterator", async () => {

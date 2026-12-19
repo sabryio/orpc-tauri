@@ -1,9 +1,9 @@
 import { Effect, type Stream } from "effect";
-import type { StreamError } from "../errors";
-import { TauriChannelFactory } from "../services/channel-factory";
-import type { TauriInvoker } from "../services/invoker";
-import { parseProgress } from "./progress";
-import type { ProgressInfo } from "./progress-types";
+import type { StreamError } from "../errors.ts";
+import { TauriChannelFactory } from "../services/channel-factory.ts";
+import type { TauriInvoker } from "../services/invoker.ts";
+import { parseProgress } from "./progress.ts";
+import type { ProgressInfo } from "./progress-types.ts";
 import {
 	captureHandleAnnouncement,
 	createQueueStream,
@@ -11,7 +11,7 @@ import {
 	type ResourceRidSlot,
 	type StreamLifecycle,
 	streamTeardown,
-} from "./stream-utils";
+} from "./stream-utils.ts";
 
 /**
  * SSE event payload structure from Tauri channels.

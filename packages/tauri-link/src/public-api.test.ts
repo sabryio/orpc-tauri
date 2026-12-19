@@ -1,9 +1,9 @@
 import { Effect, Exit } from "effect";
 import { describe, expect, it, vi } from "vitest";
-import { EffectTauriLink } from "./link";
-import { TauriLink } from "./public-api";
-import { validateContract } from "./resolvers/contract-validator";
-import { createMockInvoker } from "./testing/mock-services";
+import { EffectTauriLink } from "./link.ts";
+import { TauriLink } from "./public-api.ts";
+import { validateContract } from "./resolvers/contract-validator.ts";
+import { createMockInvoker } from "./testing/mock-services.ts";
 
 // The duplex tests run TauriLink's live streaming path end-to-end, which
 // constructs Channels through TauriChannelFactoryLive → the real Tauri

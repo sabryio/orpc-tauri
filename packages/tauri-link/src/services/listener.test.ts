@@ -1,8 +1,8 @@
 import { Cause, Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import { TauriListenError } from "../errors";
-import { TauriListener } from "./listener";
-import { createMockListener } from "../testing/mock-services";
+import { TauriListenError } from "../errors.ts";
+import { TauriListener } from "./listener.ts";
+import { createMockListener } from "../testing/mock-services.ts";
 
 describe("TauriListener", () => {
   it("should successfully listen to event and call handler", async () => {
