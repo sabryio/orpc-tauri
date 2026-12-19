@@ -1,8 +1,23 @@
-import {
-	type AnyORPCError,
-	COMMON_ERROR_STATUS_MAP,
-	ORPCError,
-} from "@orpc/client";
+import type { AnyORPCError } from "@orpc/client";
+import * as orpcClient from "@orpc/client";
+
+/**
+ * oRPC renamed `COMMON_ERROR_STATUS_MAP` to `COMMON_ERROR_STATUSES` in
+ * 2.0.0-beta.55 (middleapi/orpc#2550) with no deprecated alias, so a static
+ * named import of either name throws on the other beta. The package must load
+ * against whatever client the *app* installs, so resolve it from the namespace
+ * at module load instead of binding one name at compile time.
+ */
+type ErrorStatusMap = Record<string, number>;
+
+const errorStatusMap: ErrorStatusMap =
+	(orpcClient as unknown as { COMMON_ERROR_STATUS_MAP?: ErrorStatusMap })
+		.COMMON_ERROR_STATUS_MAP ??
+	(orpcClient as unknown as { COMMON_ERROR_STATUSES?: ErrorStatusMap })
+		.COMMON_ERROR_STATUSES ??
+	{};
+
+const ORPCError = orpcClient.ORPCError;
 
 /**
  * Normalizes a runtime error code so it resolves to a real HTTP status in
@@ -14,7 +29,7 @@ function toErrorCode(code: string): string {
 	if (code === "INTERNAL" || code === "INTERNAL_ERROR") {
 		return "INTERNAL_SERVER_ERROR";
 	}
-	if (code in COMMON_ERROR_STATUS_MAP) return code;
+	if (code in errorStatusMap) return code;
 	return "INTERNAL_SERVER_ERROR";
 }
 
