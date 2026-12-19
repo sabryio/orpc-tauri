@@ -85,7 +85,7 @@ deno add jsr:@sabryio/orpc-tauri
 bunx jsr add @sabryio/orpc-tauri
 ```
 
-The JSR channel delivers the original TypeScript sources (Deno-native). Node/Bun consumers who install through the JSR->npm proxy get the transpiled runtime, but the type story there is weaker — prefer the npm package when your project type-checks with `tsc`.
+JSR is the only channel this package is published to. There is no npm release, so `npm install @sabryio/orpc-tauri` resolves nothing today — the `jsr` commands above are the whole install. JSR serves the compiled `dist` output, which is what Node and Bun consumers receive through the JSR proxy as well.
 
 ## Quick Start
 
@@ -741,7 +741,7 @@ Guarantees:
 
 #### Transfer Progress Setup
 
-`onProgress` is typed via an ambient augmentation of `@orpc/client`. The `./augment` subpath is available for **npm installs** only — JSR prohibits packages from including module augmentation files.
+`onProgress` is typed via an ambient augmentation of `@orpc/client`. The `./augment` subpath is intended for npm installs, and npm is not published yet — JSR prohibits packages from including module augmentation files, so on the JSR route use the `declare module` block below. Once an npm release exists, the two npm recipes underneath apply unchanged.
 
 **npm — triple-slash reference in a `.d.ts` file (recommended)**
 
