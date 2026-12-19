@@ -370,7 +370,7 @@ describe("stream-utils", () => {
 });
 
 describe("late envelopes", () => {
-	it("drops values that arrive after the stream ended instead of throwing", async () => {
+	it("drops envelopes that arrive after the stream ended, without throwing", async () => {
 		let emitter: {
 			value: (v: number) => void;
 			error: (e: unknown) => void;
@@ -388,12 +388,15 @@ describe("late envelopes", () => {
 		for await (const value of streamToAsyncIterator(stream)) values.push(value);
 		expect(values).toEqual([1]);
 
-		// A Tauri callback can fire after the consumer left; offering to a shut
-		// queue used to throw inside that callback.
+		// A Tauri callback can fire after the consumer left. This pins the
+		// behaviour the link relies on — nothing delivered, nothing
+		// resurrected — and it is a contract test, not a test of the `closed`
+		// guard above it: measured with the guard removed, this still passes,
+		// because Effect drops offers to a shut queue rather than throwing.
 		expect(() => {
 			emitter!.value(2);
-			emitter!.done();
 			emitter!.error(new Error("late"));
+			emitter!.done();
 		}).not.toThrow();
 	});
 });

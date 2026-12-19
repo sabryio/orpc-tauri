@@ -226,6 +226,13 @@ describe("TauriLink public API", () => {
 			},
 		};
 
+		/**
+		 * Hand-rolled `invoke` seam, kept on purpose: the other streaming tests
+		 * use Tauri's own mocks, but this rig reproduces a *rejected* command by
+		 * throwing inside a per-command closure, and under `mockIPC` that
+		 * rejection arrives with an empty cause, which would change what the
+		 * test asserts. Not an oversight.
+		 */
 		/** Recorded `invoke` calls: command + args, in order. */
 		type Invocation = { command: string; args?: Record<string, unknown> };
 
