@@ -489,10 +489,15 @@ export class TauriLink<TContext = unknown> {
 			ridReject(error);
 		};
 
+		let detachAbort: (() => void) | undefined;
 		if (options?.signal) {
+			const signal = options.signal;
 			const onAbort = () =>
 				settleRid(new AbortError({ reason: "Duplex session aborted" }));
-			options.signal.addEventListener("abort", onAbort, { once: true });
+			signal.addEventListener("abort", onAbort, { once: true });
+			// A page-lifetime signal outlives every session: without this the
+			// listener (and the session it closes over) is kept forever.
+			detachAbort = () => signal.removeEventListener("abort", onAbort);
 		}
 
 		const callOptions: CallOptions<TContext> = {
@@ -503,7 +508,13 @@ export class TauriLink<TContext = unknown> {
 
 		const iterator = await this.callInternal<unknown, TMessage>(
 			start,
-			{ input: options?.startInput },
+			// Only wrap when there is something to wrap: a Rust command with no
+			// parameters must not be handed an `input` key at all, which
+			// serializes to a missing (or null) argument and fails a required
+			// `input` parameter.
+			options?.startInput === undefined
+				? undefined
+				: { input: options.startInput },
 			callOptions,
 			// onHandle — first announcement wins (de-duplicated here).
 			(rid) => {
@@ -530,7 +541,10 @@ export class TauriLink<TContext = unknown> {
 					{ signal: options?.signal, context: options?.context },
 				);
 			},
-			(error) => settleRid(error ?? new Error("Duplex session closed")),
+			(error) => {
+				detachAbort?.();
+				settleRid(error ?? new Error("Duplex session closed"));
+			},
 		);
 	}
 }
@@ -538,13 +552,16 @@ export class TauriLink<TContext = unknown> {
 /**
  * The public session state machine over an inner stream iterator.
  *
+ * Exported for tests only (`@internal`) — construct it through
+ * `TauriLink.duplex`.
+ *
  * Delegates iteration (delegating `.return()` is what keeps `break` wired
  * to rid autoClose) and routes `send()` through the rid deferred: sends
  * arriving before the `handle:<rid>` announcement queue on the deferred
  * and either fire once it lands, or reject with the session's terminal
  * outcome (normal end, failure, or abort) — a queued send can never hang.
  */
-class DuplexSessionIterator<TMessage, TSendPayload>
+export class DuplexSessionIterator<TMessage, TSendPayload>
 	implements DuplexSession<TMessage, TSendPayload>
 {
 	constructor(
@@ -590,10 +607,15 @@ class DuplexSessionIterator<TMessage, TSendPayload>
 
 	async throw(error?: unknown): Promise<IteratorResult<TMessage, undefined>> {
 		try {
-			return (
-				(await this.iterator.throw?.(error)) ??
-				({ done: true } as IteratorResult<TMessage, undefined>)
-			);
+			const result = await this.iterator.throw?.(error);
+			if (result === undefined) {
+				// No `throw` on the inner iterator: the session is over, and
+				// queued senders must learn that instead of waiting for a rid
+				// that will never land.
+				this.onTerminal(error ?? new Error("Duplex session closed"));
+				return { done: true } as IteratorResult<TMessage, undefined>;
+			}
+			return result;
 		} catch (e) {
 			this.onTerminal(e);
 			throw e;
