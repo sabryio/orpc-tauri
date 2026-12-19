@@ -146,7 +146,7 @@ describe("createEventStream", () => {
 		expect(Array.from(results)).toEqual(["first"]);
 	});
 
-	it("should pass streamId and eventNames to invoke", async () => {
+	it("should pass streamId to invoke, and eventNames only when named", async () => {
 		let capturedArgs: Record<string, unknown> = {};
 
 		const mockInvoker = Layer.succeed(
@@ -198,8 +198,11 @@ describe("createEventStream", () => {
 		);
 
 		expect(capturedArgs).toHaveProperty("input", "test");
+		// The stream id always rides the args; the event-name map is injected
+		// only when the contract named its parameter, because otherwise the
+		// Rust side derives the names from the id.
 		expect(capturedArgs).toHaveProperty("streamId", "unique-123");
-		expect(capturedArgs).toHaveProperty("eventNames");
+		expect(capturedArgs).not.toHaveProperty("eventNames");
 	});
 
 	it("should preserve SSE metadata on emitted events", async () => {

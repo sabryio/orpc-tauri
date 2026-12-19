@@ -87,10 +87,14 @@ export class ProcedureResolver {
 		const standard = (outputSchema as Record<string, unknown>)["~standard"];
 		if (!standard || typeof standard !== "object") return false;
 
-		const symbols = Object.getOwnPropertySymbols(standard);
-		return symbols.some((sym) =>
-			sym.toString().includes(ORPC_SYMBOLS.ASYNC_ITERATOR),
-		);
+		// Match the stable fragment of the symbol description rather than the
+		// full string: oRPC's internal name is not public API, and a silent
+		// miss here degrades every streaming procedure to a unary call.
+		const fragment = ORPC_SYMBOLS.ASYNC_ITERATOR_FRAGMENT;
+		return Object.getOwnPropertySymbols(standard).some((sym) => {
+			const description = sym.description ?? sym.toString();
+			return description.toUpperCase().includes(fragment);
+		});
 	}
 
 	/**

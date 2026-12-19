@@ -140,7 +140,11 @@ export const createChannelStream = <T>(
 				if (msg.event === "message" && msg.data !== undefined) {
 					emit.value(msg.data);
 				} else if (msg.event === "error") {
-					emit.error(msg.error ?? msg);
+					// `error` carries a thrown value; `data` carries the payload of
+					// an SSE-style error envelope (`{ event: "error", data: { message } }`),
+					// which is what the Rust demo commands send. Reading both keeps
+					// the message instead of degrading to "Unknown error".
+					emit.error(msg.error ?? msg.data ?? msg);
 				} else if (msg.event === "done") {
 					emit.done();
 				} else if (msg.comment) {

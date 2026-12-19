@@ -24,6 +24,18 @@ describe("toORPCError", () => {
 		expect(error.defined).toBe(true);
 	});
 
+	it("leaves `defined` writable so the library can still own the field", () => {
+		const error = toORPCError({
+			defined: true,
+			code: "NOT_FOUND",
+			message: "missing",
+		});
+
+		const descriptor = Object.getOwnPropertyDescriptor(error, "defined");
+		expect(descriptor?.writable).toBe(true);
+		expect(descriptor?.configurable).toBe(true);
+	});
+
 	it("keeps a non-standard code instead of rewriting it", () => {
 		const error = toORPCError({
 			defined: true,

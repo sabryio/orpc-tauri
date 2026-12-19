@@ -281,42 +281,32 @@ export class TauriLink<TContext = unknown> {
 
 		let streamId: string;
 		let eventNames: { data: string; error: string; done: string };
-		let inputWithStreamParams: unknown;
+		// Parameter names the stream layer injects. Stream parameters are added
+		// exactly once, by `event-stream` — the layer that resolves the id.
+		let streamIdParam: string | undefined;
+		let eventNamesParam: string | undefined;
 
 		if (hasStreamIdConfig && listenConfig) {
 			// Case 1: Unique stream ID per call (default behavior)
 			const idValue = listenConfig.id!.value;
 			streamId = typeof idValue === "function" ? idValue() : idValue;
+			streamIdParam = listenConfig.id!.name;
 
 			// Use custom event generator or default strategy
 			if (listenConfig.events) {
 				eventNames = listenConfig.events.generator(streamId);
-				// Include both streamId and eventNames in input
-				inputWithStreamParams = {
-					...(input as Record<string, unknown>),
-					[listenConfig.id!.name]: streamId,
-					[listenConfig.events.name]: eventNames,
-				};
+				eventNamesParam = listenConfig.events.name;
 			} else {
-				// Use default event name strategy with unique stream ID
 				eventNames = this.eventNameStrategy.getEventNames(streamId);
-				// Include only streamId in input
-				inputWithStreamParams = {
-					...(input as Record<string, unknown>),
-					[listenConfig.id!.name]: streamId,
-				};
 			}
 		} else {
-			// Case 2: Global event names (no stream ID in input)
-			// Use global default event names without unique ID
-			streamId = ""; // No stream ID
+			// Case 2: Global event names — no stream parameters at all.
+			streamId = "";
 			eventNames = {
 				data: GLOBAL_EVENT_NAMES.DATA,
 				error: GLOBAL_EVENT_NAMES.ERROR,
 				done: GLOBAL_EVENT_NAMES.DONE,
 			};
-			// Don't add any stream parameters to input
-			inputWithStreamParams = input;
 		}
 
 		const config: StreamConfig = {
@@ -324,6 +314,8 @@ export class TauriLink<TContext = unknown> {
 			listenConfig: {
 				streamId: () => streamId,
 				getEventNames: () => eventNames,
+				streamIdParam,
+				eventNamesParam,
 			},
 			onProgress,
 			progressParser: makeProgressParser(listenConfig?.progress),
@@ -339,7 +331,7 @@ export class TauriLink<TContext = unknown> {
 		// `invoke` option.
 		return EffectTauriLink.stream<unknown, TOutput>(
 			commandName,
-			inputWithStreamParams,
+			input,
 			config,
 			this.appLayer,
 		);

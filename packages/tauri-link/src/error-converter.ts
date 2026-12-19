@@ -107,6 +107,22 @@ export function toORPCError(error: unknown): AnyORPCError {
 		return orpcError;
 	}
 
+	// A payload that carries a message but no code (an SSE-style error
+	// envelope from a Rust stream, for example). Surface the message rather
+	// than degrading to "Unknown error".
+	if (
+		typeof unwrapped === "object" &&
+		unwrapped !== null &&
+		"message" in unwrapped &&
+		typeof (unwrapped as Record<string, unknown>).message === "string" &&
+		(unwrapped as { message: string }).message.trim() !== ""
+	) {
+		return new ORPCError("INTERNAL_SERVER_ERROR", {
+			message: (unwrapped as { message: string }).message,
+			cause: unwrapped,
+		});
+	}
+
 	// Tauri rejects commands with the raw serialized payload — often a JSON
 	// string of the Rust error. Parse it so the tauriError branch above could
 	// have handled it (recursive call), else surface the text verbatim.
