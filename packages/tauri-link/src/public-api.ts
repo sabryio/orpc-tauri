@@ -10,6 +10,7 @@ import { EffectTauriLink } from "./link";
 import { validateContract } from "./resolvers/contract-validator";
 import { ProcedureResolver } from "./resolvers/procedure-resolver";
 import type { RustResourceHandle } from "./resource-handle";
+import type { StreamLifecycle } from "./streaming/stream-utils";
 import { fromCustomInvoke, TauriInvokerLive } from "./services/invoker";
 import { ConsoleLoggerLive, fromSimpleLogger, Logger } from "./services/logger";
 import { closeResource } from "./services/resource";
@@ -158,7 +159,7 @@ export class TauriLink<TContext = unknown> {
 							callOptions?.onProgress,
 							timeoutMs,
 							callOptions?.signal,
-							self.resolver.getResource(path),
+							self.streamLifecycle(path, streamInput),
 							onHandle,
 						),
 					);
@@ -172,7 +173,7 @@ export class TauriLink<TContext = unknown> {
 						callOptions?.onProgress,
 						timeoutMs,
 						callOptions?.signal,
-						self.resolver.getResource(path),
+						self.streamLifecycle(path, streamInput),
 						onHandle,
 					),
 				);
@@ -246,6 +247,22 @@ export class TauriLink<TContext = unknown> {
 			),
 		);
 	}
+	/**
+	 * Teardown plan for a streaming call: the announced resource (if the
+	 * command sends one) or, when it sends none, the cancel command the
+	 * contract declared — carrying the same args the stream was started with.
+	 */
+	private streamLifecycle(
+		path: string[],
+		streamInput: unknown,
+	): StreamLifecycle {
+		return {
+			resource: this.resolver.getResource(path),
+			cancel: this.resolver.getCancel(path),
+			cancelInput: streamInput,
+		};
+	}
+
 	private createEventStream<TOutput>(
 		commandName: string,
 		input: unknown,
@@ -253,7 +270,7 @@ export class TauriLink<TContext = unknown> {
 		onProgress?: (info: ProgressInfo) => void,
 		timeoutMs?: number,
 		signal?: AbortSignal,
-		resource?: TauriResourceConfig,
+		lifecycle?: StreamLifecycle,
 		onHandle?: (rid: number) => void,
 	): AsyncIterableIterator<TOutput> {
 		const listenConfig =
@@ -312,7 +329,9 @@ export class TauriLink<TContext = unknown> {
 			progressParser: makeProgressParser(listenConfig?.progress),
 			timeoutMs,
 			signal,
-			resource,
+			resource: lifecycle?.resource,
+			cancel: lifecycle?.cancel,
+			cancelInput: lifecycle?.cancelInput,
 			onHandle,
 		};
 
@@ -333,7 +352,7 @@ export class TauriLink<TContext = unknown> {
 		onProgress?: (info: ProgressInfo) => void,
 		timeoutMs?: number,
 		signal?: AbortSignal,
-		resource?: TauriResourceConfig,
+		lifecycle?: StreamLifecycle,
 		onHandle?: (rid: number) => void,
 	): AsyncIterableIterator<TOutput> {
 		const channelConfig =
@@ -353,7 +372,9 @@ export class TauriLink<TContext = unknown> {
 			progressParser: makeProgressParser(channelConfig?.progress),
 			timeoutMs,
 			signal,
-			resource,
+			resource: lifecycle?.resource,
+			cancel: lifecycle?.cancel,
+			cancelInput: lifecycle?.cancelInput,
 			onHandle,
 		};
 

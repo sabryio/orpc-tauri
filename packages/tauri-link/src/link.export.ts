@@ -65,5 +65,6 @@ export type {
   DuplexSession,
   StreamEvent,
   TauriErrorPayload,
+  TauriCancelConfig,
   TauriLinkOptions,
 } from "./types";

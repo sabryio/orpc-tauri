@@ -51,7 +51,23 @@ export interface TauriMeta {
 	 * Normal completion never auto-closes: the Rust side owns its lifecycle.
 	 */
 	resource?: TauriResourceConfig;
+	/**
+	 * Names a Rust command the link invokes when a streaming procedure exits
+	 * abnormally (consumer `break`, abort, or failure) and no `handle:<rid>`
+	 * was announced — the only server-side stop available to a command that
+	 * does not register a resource.
+	 *
+	 * The cancel command receives the request the stream was started with —
+	 * the `{ input }` courier plus `context` when one is set, never the
+	 * Channel — so it can identify the task it must stop.
+	 */
+	cancel?: TauriCancelConfig;
 	debug?: boolean;
+}
+
+export interface TauriCancelConfig {
+	/** Rust command invoked on abnormal stream exit. */
+	command: string;
 }
 
 export interface TauriResourceConfig {

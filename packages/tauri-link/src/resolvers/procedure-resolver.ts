@@ -5,6 +5,7 @@ import { extractTauriMeta } from "../metadata";
 import type {
 	Contract,
 	ORPCMeta,
+	TauriCancelConfig,
 	TauriResourceConfig,
 	TauriTransportConfig,
 } from "../types";
@@ -129,6 +130,18 @@ export class ProcedureResolver {
 
 		const tauriMeta = extractTauriMeta(procedure);
 		return tauriMeta?.timeout;
+	}
+
+	/**
+	 * Get resource lifecycle configuration, from `tauri.resource()` meta.
+	 * Undefined means the procedure is not resource-backed (no auto-close).
+	 */
+	getCancel(path: readonly string[]): TauriCancelConfig | undefined {
+		const procedure = this.resolve(path);
+		if (!procedure) return undefined;
+
+		const tauriMeta = extractTauriMeta(procedure);
+		return tauriMeta?.cancel;
 	}
 
 	/**

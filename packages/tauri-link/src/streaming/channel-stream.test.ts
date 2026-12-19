@@ -534,7 +534,7 @@ describe("createChannelStream", () => {
 				"onEvent",
 				undefined,
 				undefined,
-				resource,
+				{ resource },
 			);
 
 			await Effect.runPromiseExit(

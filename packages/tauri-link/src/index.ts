@@ -48,6 +48,7 @@ export type {
   MetaPlugin,
   StreamEvent,
   TauriErrorPayload,
+  TauriCancelConfig,
   TauriLinkOptions,
   TauriMeta,
   TauriTransportConfig,

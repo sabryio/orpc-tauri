@@ -10,7 +10,8 @@ import {
 	createQueueStream,
 	forkInvoke,
 	type ResourceRidSlot,
-	resourceTeardown,
+	type StreamLifecycle,
+	streamTeardown,
 } from "./stream-utils";
 
 /**
@@ -44,7 +45,7 @@ export const createEventStream = <T>(
 	config: EventStreamConfig,
 	onProgress?: (info: ProgressInfo) => void,
 	progressParser?: (comment: string) => ProgressInfo | undefined,
-	resource?: { readonly autoClose?: boolean },
+	lifecycle?: StreamLifecycle,
 	onHandle?: (rid: number) => void,
 ): Stream.Stream<T, StreamError, TauriInvoker | TauriListener> =>
 	createQueueStream<T, TauriInvoker | TauriListener>((emit) =>
@@ -97,7 +98,7 @@ export const createEventStream = <T>(
 			// `.return()`), close the announced rid — cancels the Rust task.
 			// Normal completion: Rust owns its lifecycle.
 			yield* Effect.addFinalizer((exit) =>
-				resourceTeardown(ridSlot, resource, exit),
+				streamTeardown(ridSlot, lifecycle, exit),
 			);
 
 			// Start the stream by invoking the command (fork it so we don't

@@ -231,7 +231,11 @@ export const contract = {
     download_file: oc
       .meta(
         tauri.channel("on_event"), // Rust command param, verbatim — normalized over IPC
-        tauri.resource(), // Announces handle:<rid>; autoClose on abnormal stream exit
+        // No `tauri.resource()` here: `download_file` never announces a
+        // `handle:<rid>`, so claiming a resource-backed stream would promise a
+        // cancellation the Rust side cannot honour. A command that runs longer
+        // than this demo should announce a handle, or declare
+        // `tauri.cancel("<command>")` and implement that command.
       )
       .input(
         z.object({

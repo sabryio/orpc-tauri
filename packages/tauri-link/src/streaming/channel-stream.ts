@@ -9,7 +9,8 @@ import {
 	createQueueStream,
 	forkInvoke,
 	type ResourceRidSlot,
-	resourceTeardown,
+	type StreamLifecycle,
+	streamTeardown,
 } from "./stream-utils";
 
 /**
@@ -50,7 +51,7 @@ export const createChannelStream = <T>(
 	paramName: string,
 	onProgress?: (info: ProgressInfo) => void,
 	progressParser?: (comment: string) => ProgressInfo | undefined,
-	resource?: { readonly autoClose?: boolean },
+	lifecycle?: StreamLifecycle,
 	onHandle?: (rid: number) => void,
 ): Stream.Stream<T, StreamError, TauriInvoker | TauriChannelFactory> =>
 	createQueueStream<T, TauriInvoker | TauriChannelFactory>((emit) =>
@@ -120,7 +121,7 @@ export const createChannelStream = <T>(
 					// Resource-backed streams: on abnormal exit (abort, failure,
 					// early `.return()`), close the announced rid — cancels the
 					// Rust task. Normal completion: Rust owns its lifecycle.
-					yield* resourceTeardown(ridSlot, resource, exit);
+					yield* streamTeardown(ridSlot, lifecycle, exit);
 				}),
 			);
 

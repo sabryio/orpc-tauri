@@ -28,6 +28,7 @@ export { extractTauriMeta, tauri } from "./metadata";
 
 export type {
 	MetaPlugin,
+	TauriCancelConfig,
 	TauriMeta,
 	TauriResourceConfig,
 	TauriTransportConfig,

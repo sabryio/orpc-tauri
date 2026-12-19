@@ -11,6 +11,7 @@ import { createChannelStream } from "./streaming/channel-stream";
 import type { EventStreamConfig } from "./streaming/event-stream";
 import { createEventStream } from "./streaming/event-stream";
 import type { ProgressInfo } from "./streaming/progress-types";
+import type { StreamLifecycle } from "./streaming/stream-utils";
 import { streamToAsyncIterator } from "./streaming/stream-adapter";
 
 /**
@@ -57,6 +58,13 @@ export interface StreamConfig {
 	 * failure, or consumer early exit. Normal completion never auto-closes.
 	 */
 	readonly resource?: { readonly autoClose?: boolean };
+	/**
+	 * Rust command invoked when the stream exits abnormally and announced no
+	 * `handle:<rid>` (from `tauri.cancel` meta).
+	 */
+	readonly cancel?: { readonly command: string };
+	/** Args the stream was started with — what the cancel command receives. */
+	readonly cancelInput?: unknown;
 	/**
 	 * Fired the moment the Rust side announces its `handle:<rid>` envelope.
 	 * Internal hook for the duplex facade (`TauriLink.duplex`), which queues
@@ -122,6 +130,13 @@ export class EffectTauriLink {
 			TauriInvoker | TauriListener | TauriChannelFactory
 		> = EffectTauriLink.AppLayer,
 	): AsyncIterableIterator<TOutput> {
+		// Everything the stream needs to stop its Rust task on an abnormal exit.
+		const lifecycle: StreamLifecycle = {
+			resource: config.resource,
+			cancel: config.cancel,
+			cancelInput: config.cancelInput,
+		};
+
 		// Create stream based on transport mode and provide layer immediately
 		let baseStream: Stream.Stream<
 			TOutput,
@@ -135,7 +150,7 @@ export class EffectTauriLink {
 				config.listenConfig,
 				config.onProgress,
 				config.progressParser,
-				config.resource,
+				lifecycle,
 				config.onHandle,
 			);
 		} else if (config.mode === "channel" && config.channelParam) {
@@ -145,7 +160,7 @@ export class EffectTauriLink {
 				config.channelParam,
 				config.onProgress,
 				config.progressParser,
-				config.resource,
+				lifecycle,
 				config.onHandle,
 			);
 		} else {
