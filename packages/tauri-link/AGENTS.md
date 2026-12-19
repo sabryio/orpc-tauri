@@ -131,3 +131,9 @@ bun run test --watch
 - AbortSignal is checked before invoke, and wired mid-stream via Stream.interruptWhen: aborting a stream tears it down and rejects with ORPCError("CLIENT_CLOSED_REQUEST"); the channel teardown finalizer never unregisters the Tauri IPC callback eagerly — Tauri sends `{end: true}` when the backend's last Channel clone drops (natural completion or a cancelled task stopping), the JS Channel unregisters itself in order, and trailing envelopes are swallowed by a no-op `onmessage`; a grace timer (10 s) unregisters if a hung/leaking backend never sends `{end}`. Unregistering eagerly made Tauri warn `Couldn't find callback id` on every completion and on every cancelled stream's trailing sends. The Rust command itself still runs on abort (Tauri has no automatic server-side cancellation) — `tauri.resource()` adds that
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._
+
+## Reverting a commit to check its red
+
+Several fixes on `fix/link-correctness` carry their test in the same commit as the fix. Reverting one of those removes the proof along with the change, so the suite goes green-with-fewer-files rather than red. Concretely: reverting the late-envelope measurement commit runs 25 files instead of 26 and reports no failure. If you are reverting to confirm a fix bites, check the file count as well as the failure count, and read the commit's own diff to see whether it added the test.
+
+Three instances of this shape were found while building the branch. Two other tests (`public-api.test.ts`, `event-stream.test.ts`) are contract tests that pin behaviour which was itself the bug, and are labelled as such in their commit messages.
