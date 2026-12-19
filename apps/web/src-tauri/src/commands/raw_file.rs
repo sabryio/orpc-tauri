@@ -94,9 +94,11 @@ pub async fn raw_download(
         .path()
         .app_data_dir()
         .map_err(|_| AppError::internal("download root is unavailable"))?;
-    // The root may not exist on a fresh install, and `canonicalize` needs it
-    // to. Creating it keeps the demo's raw tab working while leaving the
-    // confinement rule unchanged.
+    // The root may not exist on a fresh install and `canonicalize` needs it
+    // to, so it is created here — before validation, which is deliberate:
+    // `root` is the app's own data directory, never caller input, so this
+    // cannot touch a path the request chose. The caller's path is only joined
+    // and canonicalized inside `resolve_within`, after this point.
     std::fs::create_dir_all(&root)
         .map_err(|_| AppError::internal("download root is unavailable"))?;
     let path = resolve_within(&root, &input.path)?;
