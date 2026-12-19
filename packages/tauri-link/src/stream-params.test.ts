@@ -1,13 +1,12 @@
 import { asyncIteratorObject, oc } from "@orpc/contract";
 import { createORPCClient } from "@orpc/client";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { tauri } from "./metadata";
 import { TauriLink } from "./public-api";
+import { installTauriMocks, resetTauriMocks } from "./testing/tauri-mocks";
 
-vi.mock("@tauri-apps/api/event", () => ({
-	listen: async () => () => {},
-}));
+afterEach(() => resetTauriMocks());
 
 /**
  * Stream parameters belong to exactly one layer. When both the public API and
@@ -41,12 +40,16 @@ describe("listen stream parameters", () => {
 	it("injects the declared parameter names once, and nothing else", async () => {
 		let captured: Record<string, unknown> | undefined;
 
-		const link = new TauriLink(contract as never as Record<string, unknown>, {
-			invoke: async <T>(_command: string, args?: Record<string, unknown>) => {
+		// `shouldMockEvents` makes Tauri's own `listen` work outside the app,
+		// so the listen transport is exercised for real rather than stubbed.
+		installTauriMocks(
+			(_command, args) => {
 				captured = args;
-				return new Promise<T>(() => {});
+				return new Promise(() => {});
 			},
-		});
+			{ shouldMockEvents: true },
+		);
+		const link = new TauriLink(contract as never as Record<string, unknown>);
 
 		const client = createORPCClient(link);
 		const iterator = (await client.feed.watch({

@@ -1,31 +1,12 @@
 import { asyncIteratorObject, oc } from "@orpc/contract";
 import { createORPCClient } from "@orpc/client";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { tauri } from "./metadata";
 import { TauriLink } from "./public-api";
+import { installTauriMocks, resetTauriMocks } from "./testing/tauri-mocks";
 
-vi.mock("@tauri-apps/api/core", async (importOriginal) => {
-	const actual = (await importOriginal()) as Record<string, unknown>;
-	const createdChannels: Array<{ onmessage: ((msg: unknown) => void) | null }> =
-		[];
-	class MockChannel {
-		onmessage: ((msg: unknown) => void) | null = null;
-		constructor() {
-			createdChannels.push(this);
-		}
-	}
-	return { ...actual, Channel: MockChannel, createdChannels };
-});
-
-const lastChannel = async (): Promise<{
-	onmessage: ((msg: unknown) => void) | null;
-}> => {
-	const core = (await import("@tauri-apps/api/core")) as unknown as {
-		createdChannels: Array<{ onmessage: ((msg: unknown) => void) | null }>;
-	};
-	return core.createdChannels.at(-1)!;
-};
+afterEach(() => resetTauriMocks());
 
 const contract = {
 	raw: {
@@ -43,23 +24,23 @@ const contract = {
  */
 describe("stream error envelopes", () => {
 	it("keeps the message carried in an SSE-style error envelope", async () => {
-		const link = new TauriLink(contract as never as Record<string, unknown>, {
-			invoke: async <T>(command: string) => {
-				if (command === "raw_download") {
-					const channel = await lastChannel();
-					queueMicrotask(() =>
-						channel.onmessage?.({
-							event: "error",
-							data: { message: "read error: disk" },
-						}),
-					);
-					return new Promise<T>(() => {});
-				}
-				return undefined as T;
-			},
+		installTauriMocks((command, _args, m) => {
+			if (command === "raw_download") {
+				const channel = m.lastChannel();
+				queueMicrotask(() =>
+					channel.onmessage?.({
+						event: "error",
+						data: { message: "read error: disk" },
+					}),
+				);
+				return new Promise(() => {});
+			}
+			return undefined;
 		});
 
-		const client = createORPCClient(link);
+		const client = createORPCClient(
+			new TauriLink(contract as never as Record<string, unknown>),
+		);
 		const iterator = (await client.raw.raw_download({
 			input: { path: "/tmp/file" },
 		})) as unknown as AsyncIterableIterator<ArrayBuffer>;
