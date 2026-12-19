@@ -37,30 +37,81 @@ const RAW_CHUNK_SIZE: usize = 64 * 1024;
 /// parses). The link's §1 work is exactly this discrimination: treat an
 /// incoming `ArrayBuffer` as data, keep parsing objects for control
 /// envelopes (`flush`, `progress:`, `done`).
+/// Resolves a caller-supplied path inside `root`, or refuses it.
+///
+/// The rules, in order: absolute paths are refused outright (never contained —
+/// containing them is how prefix checks get defeated); any `..`, root or
+/// prefix component is refused before touching the filesystem; the root is
+/// canonicalized first, and the joined candidate is canonicalized before the
+/// containment check, so a symlink inside the root that points out of it is
+/// caught by comparing canonical forms rather than strings.
+///
+/// Error messages never echo the requested path: a refusal that repeats the
+/// input becomes the leak it was meant to prevent.
+fn resolve_within(root: &std::path::Path, requested: &str) -> Result<std::path::PathBuf, AppError> {
+    use std::path::{Component, Path};
+
+    let candidate = Path::new(requested);
+    if candidate.is_absolute() {
+        return Err(AppError::validation_error("path is not permitted"));
+    }
+    if candidate.components().any(|component| {
+        matches!(
+            component,
+            Component::ParentDir | Component::RootDir | Component::Prefix(_)
+        )
+    }) {
+        return Err(AppError::validation_error("path is not permitted"));
+    }
+
+    let canonical_root = root
+        .canonicalize()
+        .map_err(|_| AppError::internal("download root is unavailable"))?;
+    let canonical = canonical_root
+        .join(candidate)
+        .canonicalize()
+        .map_err(|_| AppError::not_found("file not found"))?;
+
+    if !canonical.starts_with(&canonical_root) {
+        return Err(AppError::validation_error("path is not permitted"));
+    }
+
+    Ok(canonical)
+}
+
 #[tauri::command]
 pub async fn raw_download(
     input: RawDownloadInput,
+    app: tauri::AppHandle,
     on_event: Channel<InvokeResponseBody>,
 ) -> Result<usize, AppError> {
+    use tauri::Manager;
+
+    // Every read is confined to the app's data directory. A renderer that
+    // invokes this command directly (Tauri does not gate application
+    // commands) still cannot reach anything outside that root.
+    let root = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| AppError::internal("download root is unavailable"))?;
+    // The root may not exist on a fresh install, and `canonicalize` needs it
+    // to. Creating it keeps the demo's raw tab working while leaving the
+    // confinement rule unchanged.
+    std::fs::create_dir_all(&root)
+        .map_err(|_| AppError::internal("download root is unavailable"))?;
+    let path = resolve_within(&root, &input.path)?;
+
     // Open + size synchronously: a missing/unreadable file fails the command
     // (and therefore the stream) instead of silently ending it.
-    let mut file =
-        std::fs::File::open(&input.path).map_err(|cause| match cause.kind() {
-            std::io::ErrorKind::NotFound => {
-                AppError::not_found(format!("file not found: {}", input.path))
-            }
-            _ => AppError::internal(format!(
-                "cannot open {}: {cause}",
-                input.path
-            )),
-        })?;
-    let total = file.metadata().map_err(|cause| {
-        AppError::internal(format!("cannot stat {}: {cause}", input.path))
-    })?.len() as usize;
+    let mut file = std::fs::File::open(&path)
+        .map_err(|_| AppError::not_found("file not found"))?;
+    let total = file
+        .metadata()
+        .map_err(|_| AppError::internal("cannot read file metadata"))?
+        .len() as usize;
 
     log::info!(
-        "Raw file download: {} ({} bytes, {} chunks of {} KiB)",
-        input.path,
+        "Raw file download: {} bytes, {} chunks of {} KiB",
         total,
         total.div_ceil(RAW_CHUNK_SIZE),
         RAW_CHUNK_SIZE / 1024

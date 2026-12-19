@@ -82,9 +82,12 @@ impl DatabaseConn {
     fn query(&self, sql: &str) -> Result<Vec<Planet>, AppError> {
         let sql = sql.trim().to_lowercase();
         if !sql.starts_with("select") {
-            return Err(AppError::ValidationError(format!(
-                "unsupported SQL (demo accepts `SELECT * FROM planets`): {sql}"
-            )));
+            // The rejected statement is not echoed back: error data crosses to
+            // JS verbatim, and an error must not become a channel for whatever
+            // the caller typed.
+            return Err(AppError::ValidationError(
+                "unsupported query (this demo accepts `SELECT * FROM planets`)".into(),
+            ));
         }
         Ok(self.planets.clone())
     }
