@@ -2,6 +2,7 @@ import { Cause, Context, Data, Effect, Layer, Stream } from "effect";
 import { describe, expect, it } from "vitest";
 import { StreamError, TauriInvokeError } from "../errors";
 import { TauriInvoker } from "../services/invoker";
+import { streamToAsyncIterator } from "./stream-adapter";
 import { createQueueStream, forkInvoke } from "./stream-utils";
 
 describe("stream-utils", () => {
@@ -365,5 +366,34 @@ describe("stream-utils", () => {
 				}
 			}
 		});
+	});
+});
+
+describe("late envelopes", () => {
+	it("drops values that arrive after the stream ended instead of throwing", async () => {
+		let emitter: {
+			value: (v: number) => void;
+			error: (e: unknown) => void;
+			done: () => void;
+		};
+		const stream = createQueueStream<number, never>((emit) =>
+			Effect.sync(() => {
+				emitter = emit;
+				emit.value(1);
+				emit.done();
+			}),
+		);
+
+		const values: number[] = [];
+		for await (const value of streamToAsyncIterator(stream)) values.push(value);
+		expect(values).toEqual([1]);
+
+		// A Tauri callback can fire after the consumer left; offering to a shut
+		// queue used to throw inside that callback.
+		expect(() => {
+			emitter!.value(2);
+			emitter!.done();
+			emitter!.error(new Error("late"));
+		}).not.toThrow();
 	});
 });

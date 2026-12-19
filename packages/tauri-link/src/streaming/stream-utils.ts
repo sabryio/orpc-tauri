@@ -39,14 +39,31 @@ export const createQueueStream = <T, R>(
 ): Stream.Stream<T, StreamError, R> =>
 	Stream.callback<T, StreamError, R>((queue) =>
 		Effect.gen(function* () {
+			// Envelopes can arrive from a foreign callback (a Tauri channel
+			// message, an event listener) after the consumer has gone: offering
+			// to a shut queue throws inside that callback, where nothing can
+			// catch it. Late envelopes are dropped deliberately — the stream has
+			// already reported its own end, and the Rust task is stopped by the
+			// teardown path (resource close or cancel command).
+			let closed = false;
 			const emit: QueueEmitter<T> = {
-				value: (v) => Queue.offerUnsafe(queue, v),
-				error: (e) =>
+				value: (v) => {
+					if (closed) return;
+					Queue.offerUnsafe(queue, v);
+				},
+				error: (e) => {
+					if (closed) return;
+					closed = true;
 					Queue.failCauseUnsafe(
 						queue,
 						Cause.fail(new StreamError({ cause: e })),
-					),
-				done: () => Queue.endUnsafe(queue),
+					);
+				},
+				done: () => {
+					if (closed) return;
+					closed = true;
+					Queue.endUnsafe(queue);
+				},
 			};
 
 			yield* setup(emit);

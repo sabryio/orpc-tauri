@@ -46,7 +46,16 @@ export async function* streamToAsyncIterator<T, E>(
 			// channel unregister, resource close, cancel command) must finish
 			// before the consumer's `for await` returns. Firing it and moving
 			// on lets an unmount or an app quit drop the close on the floor.
-			await reader.cancel().catch(() => {});
+			await reader.cancel().catch((error) => {
+				// A `break` cannot receive an error: the loop is already gone, so
+				// there is nothing to throw to. Logged with its cause instead of
+				// discarded — a teardown that did not happen must not look like
+				// one that did.
+				console.error(
+					"[tauri-link] Stream teardown failed (listener/channel/resource may still be open).",
+					error,
+				);
+			});
 		} else {
 			reader.releaseLock();
 		}
