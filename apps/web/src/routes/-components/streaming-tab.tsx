@@ -8,7 +8,7 @@ import {
 } from "@orpc-tauri/ui/components/tabs";
 import { ScrollArea } from "@orpc-tauri/ui/components/scroll-area";
 import { Play, X } from "lucide-react";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { toast } from "sonner";
 import { EventCard } from "./event-card";
 import { CodeBlock } from "@/components/code-block";
@@ -72,12 +72,25 @@ export function StreamingTab() {
   const [asyncError, setAsyncError] = useState<string | null>(null);
   const [asyncFinished, setAsyncFinished] = useState(false);
   const cancelRef = useRef<(() => void) | null>(null);
+  // One controller for every stream this tab starts. Starting a new stream
+  // aborts the previous one, and unmounting aborts whatever is live - without
+  // this the demo leaks a stream per click and its own X button cannot stop it.
+  const abortRef = useRef<AbortController | null>(null);
+
+  const nextSignal = () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    return controller.signal;
+  };
+
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   const handleStartEmitListen = () =>
     stream.startStream(
       () =>
         client.stream.stream_events(undefined, {
-          signal: new AbortController().signal,
+          signal: nextSignal(),
         }),
       "Stream completed!",
     );
@@ -86,7 +99,7 @@ export function StreamingTab() {
     channelStream.startStream(
       () =>
         client.stream.stream_events_channel(undefined, {
-          signal: new AbortController().signal,
+          signal: nextSignal(),
         }),
       "Channel stream completed!",
     );
@@ -97,7 +110,8 @@ export function StreamingTab() {
     setAsyncError(null);
     setAsyncFinished(false);
 
-    const cancel = consumeAsyncIterator(client.stream.stream_events(), {
+    const signal = nextSignal();
+    const cancel = consumeAsyncIterator(client.stream.stream_events(undefined, { signal }), {
       onEvent: (event) => {
         const meta = getEventMeta(event);
         setAsyncEvents((prev) => [
