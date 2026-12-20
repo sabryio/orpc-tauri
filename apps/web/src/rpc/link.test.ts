@@ -19,72 +19,72 @@ import { type Contract, contract } from "./contract";
 type Client = RouterContractClient<Contract>;
 
 const makeClient = () =>
-  createORPCClient(new TauriLink(contract, {})) as Client;
+	createORPCClient(new TauriLink(contract, {})) as Client;
 
 afterEach(() => clearMocks());
 
 describe("demo contract through TauriLink", () => {
-  it("invokes the command derived from the route key and returns the parsed output", async () => {
-    const invocations: Array<{ command: string; args?: unknown }> = [];
-    const id = "b3b6f5e8-1f1a-4c3d-9f2e-1a2b3c4d5e6f";
+	it("invokes the command derived from the route key and returns the parsed output", async () => {
+		const invocations: Array<{ command: string; args?: unknown }> = [];
+		const id = "b3b6f5e8-1f1a-4c3d-9f2e-1a2b3c4d5e6f";
 
-    mockIPC((command, args) => {
-      invocations.push({ command, args });
-      if (command === "ping") return { id, message: "pong" };
-      throw new Error(`unexpected command: ${command}`);
-    });
+		mockIPC((command, args) => {
+			invocations.push({ command, args });
+			if (command === "ping") return { id, message: "pong" };
+			throw new Error(`unexpected command: ${command}`);
+		});
 
-    const result = await makeClient().ping.ping();
+		const result = await makeClient().ping.ping();
 
-    expect(result).toEqual({ id, message: "pong" });
-    expect(invocations.map((call) => call.command)).toEqual(["ping"]);
-  });
+		expect(result).toEqual({ id, message: "pong" });
+		expect(invocations.map((call) => call.command)).toEqual(["ping"]);
+	});
 
-  it("surfaces a backend rejection as a rejected call", async () => {
-    mockIPC((command) => {
-      if (command === "ping")
-        throw { code: "INTERNAL_SERVER_ERROR", message: "boom" };
-      throw new Error(`unexpected command: ${command}`);
-    });
+	it("surfaces a backend rejection as a rejected call", async () => {
+		mockIPC((command) => {
+			if (command === "ping")
+				throw { code: "INTERNAL_SERVER_ERROR", message: "boom" };
+			throw new Error(`unexpected command: ${command}`);
+		});
 
-    await expect(makeClient().ping.ping()).rejects.toThrow();
-  });
+		await expect(makeClient().ping.ping()).rejects.toThrow();
+	});
 
-  it("does not validate input on the client — the backend is the validator", async () => {
-    // Documented behaviour, not an endorsement: the link validates the
-    // contract's shape at construction and leaves per-call input to Rust,
-    // where `deny_unknown_fields` and the command's own checks live.
-    const invocations: string[] = [];
-    mockIPC((command) => {
-      invocations.push(command);
-      return null;
-    });
+	it("does not validate input on the client — the backend is the validator", async () => {
+		// Documented behaviour, not an endorsement: the link validates the
+		// contract's shape at construction and leaves per-call input to Rust,
+		// where `deny_unknown_fields` and the command's own checks live.
+		const invocations: string[] = [];
+		mockIPC((command) => {
+			invocations.push(command);
+			return null;
+		});
 
-    const client = makeClient();
-    await client.planet
-      // @ts-expect-error - deliberately wrong input type
-      .delete_planet({ input: { id: "not-a-number" } })
-      .catch(() => undefined);
+		const client = makeClient();
+		await client.planet
+			// @ts-expect-error - deliberately wrong input type
+			.delete_planet({ input: { id: "not-a-number" } })
+			.catch(() => undefined);
 
-    expect(invocations).toEqual(["delete_planet"]);
-  });
+		expect(invocations).toEqual(["delete_planet"]);
+	});
 
-  it("injects the reserved context key into the invoke args", async () => {
-    // `mockIPC` hands the handler `args` as `InvokeArgs | undefined`
-    // (a plain record or the positional array) — keep the capture that
-    // wide instead of asserting a record shape the mock doesn't promise.
-    let captured: unknown;
+	it("injects the reserved context key into the invoke args", async () => {
+		// `mockIPC` hands the handler `args` as `InvokeArgs | undefined`
+		// (a plain record or the positional array) — keep the capture that
+		// wide instead of asserting a record shape the mock doesn't promise.
+		let captured: unknown;
 
-    mockIPC((command, args) => {
-      if (command === "ping") {
-        captured = args;
-        return { id: "b3b6f5e8-1f1a-4c3d-9f2e-1a2b3c4d5e6f", message: "pong" };
-      }
-      throw new Error(`unexpected command: ${command}`);
-    });
+		mockIPC((command, args) => {
+			if (command === "ping") {
+				captured = args;
+				return { id: "b3b6f5e8-1f1a-4c3d-9f2e-1a2b3c4d5e6f", message: "pong" };
+			}
+			throw new Error(`unexpected command: ${command}`);
+		});
 
-    await makeClient().ping.ping();
+		await makeClient().ping.ping();
 
-    expect(captured).toHaveProperty("context");
-  });
+		expect(captured).toHaveProperty("context");
+	});
 });

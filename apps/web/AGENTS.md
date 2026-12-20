@@ -6,12 +6,12 @@ Tauri 2 desktop application with React 19 frontend. Demonstrates type-safe RPC b
 
 ## Key files
 
-| File                        | Owns                                                      |
-| --------------------------- | --------------------------------------------------------- |
-| src/rpc/contract.ts         | oRPC contract definitions, maps to Tauri commands         |
-| src/rpc/index.ts            | RPC client setup with TauriLink                           |
-| src-tauri/                  | Rust backend (see src-tauri/AGENTS.md)                    |
-| src/routes/                 | TanStack Router routes with tab-based UI                  |
+| File                                    | Owns                                                  |
+| --------------------------------------- | ----------------------------------------------------- |
+| src/rpc/contract.ts                     | oRPC contract definitions, maps to Tauri commands     |
+| src/rpc/index.ts                        | RPC client setup with TauriLink                       |
+| src-tauri/                              | Rust backend (see src-tauri/AGENTS.md)                |
+| src/routes/                             | TanStack Router routes with tab-based UI              |
 | src/routes/-components/resource-tab.tsx | Rust resources tab (lifecycle + cancellable download) |
 
 ## Commands
@@ -51,6 +51,6 @@ bun env:generate
 - TauriLink handles both unary calls and streaming via same client interface
 - Rust commands return `Result<T, AppError>`, errors map to oRPC error codes via ErrorHandler
 - Resource handles (`tauri.resource()` procedures) take/produce plain `{ rid: number }` (`ResourceHandleSchema`) — matches `RustResourceHandle` from orpc-tauri (brand is compile-time only); `link` is exported from `@/rpc` for `link.resource.close(handle)` demos
-- Plugin-as-procedure (`tauri.command("plugin:notification|…")`): contract inputs use the PLUGIN's own parameter name (`options` for the notification plugin, `port` for network), NOT the `{ input: … }` courier; grants live in `src-tauri/capabilities/default.json` (`notification:default`, `network:allow-*`) — permission errors surface as ORPCError with the ACL message; registered plugins: notification, network (demo: `plugin-tab.tsx`)
+- Plugin-as-procedure (`tauri.command("plugin:notification|…")`): contract inputs use the PLUGIN's own parameter names (`options` for notification and dialog open/save, `port` for network, `path` for fs read commands, flat `message`/`title`/`kind`/`buttons` for dialog message — dialog's `ask` is message with `YesNo` buttons), NOT the `{ input: … }` courier; grants live in `src-tauri/capabilities/default.json` (`notification:default`, `network:allow-*`, `fs:default` plus `fs:allow-stat`, `dialog:default`); permission errors surface as ORPCError with the ACL message; registered plugins: notification, network, fs (read commands only — its write commands need the headers-plus-raw-body invoke protocol the link does not carry), dialog (demo: `plugin-tab.tsx`)
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

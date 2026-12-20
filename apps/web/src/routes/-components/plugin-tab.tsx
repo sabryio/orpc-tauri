@@ -8,13 +8,20 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import {
 	BellRing,
 	CheckCircle2,
+	FileText,
+	FolderOpen,
 	HelpCircle,
+	MessageSquare,
+	Save,
 	ShieldCheck,
 	XCircle,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { orpc } from "@/rpc";
+import type { FileStat } from "@/rpc/contract";
+
+type DialogResult = string | { Custom: string } | null;
 
 interface NotifyLogEntry {
 	command: string;
@@ -38,6 +45,14 @@ export function PluginTab() {
 	const [port, setPort] = useState("4180");
 	const [portTaken, setPortTaken] = useState<boolean | null>(null);
 	const [freePort, setFreePort] = useState<number | null>(null);
+
+	const [fsPath, setFsPath] = useState("$APPDATA/orpc-test/notes.txt");
+	const [fsExists, setFsExists] = useState<boolean | null>(null);
+	const [fileStat, setFileStat] = useState<FileStat | null>(null);
+	const [fileText, setFileText] = useState<string | null>(null);
+	const [savePath, setSavePath] = useState<string | null>(null);
+	const [dialogMessage, setDialogMessage] = useState("Ship the fs demo?");
+	const [dialogResult, setDialogResult] = useState<DialogResult>(null);
 
 	const checkPermission = useMutation(
 		orpc.desktop.desktop_is_permission_granted.mutationOptions({
@@ -121,6 +136,118 @@ export function PluginTab() {
 		}),
 	);
 
+	// ---------------------------------------------------------------------------
+	// Filesystem — plugin:fs|* (read slice; token paths resolve against the
+	// fs scope, picked paths carry the runtime grant the dialog gave them).
+	// ---------------------------------------------------------------------------
+
+	const resetFsResults = () => {
+		setFsExists(null);
+		setFileStat(null);
+		setFileText(null);
+	};
+
+	const checkFsExists = useMutation(
+		orpc.fs.exists.mutationOptions({
+			onSuccess: (exists) => {
+				setFsExists(exists);
+			},
+			onError: (error) => {
+				setFsExists(null);
+				toast.error(
+					isDefinedError(error) || error instanceof ORPCError
+						? `Exists failed: [${error.code}] ${error.message}`
+						: "Exists failed",
+				);
+			},
+		}),
+	);
+
+	const statFile = useMutation(
+		orpc.fs.stat.mutationOptions({
+			onSuccess: (stat) => {
+				setFileStat(stat);
+			},
+			onError: (error) => {
+				setFileStat(null);
+				toast.error(
+					isDefinedError(error) || error instanceof ORPCError
+						? `Stat failed: [${error.code}] ${error.message}`
+						: "Stat failed",
+				);
+			},
+		}),
+	);
+
+	const readTextFile = useMutation(
+		orpc.fs.read_text_file.mutationOptions({
+			// Raw IPC body — the wire value is bytes, so decoding lives here.
+			onSuccess: (buffer) => {
+				setFileText(new TextDecoder().decode(buffer));
+			},
+			onError: (error) => {
+				setFileText(null);
+				toast.error(
+					isDefinedError(error) || error instanceof ORPCError
+						? `Read failed: [${error.code}] ${error.message}`
+						: "Read failed",
+				);
+			},
+		}),
+	);
+
+	// ---------------------------------------------------------------------------
+	// Dialog — plugin:dialog|open/save/message (`ask` is message with buttons).
+	// ---------------------------------------------------------------------------
+
+	const pickFile = useMutation(
+		orpc.dialog.open.mutationOptions({
+			onSuccess: (picked) => {
+				if (picked) {
+					setFsPath(picked);
+					resetFsResults();
+				}
+			},
+			onError: (error) => {
+				toast.error(
+					isDefinedError(error) || error instanceof ORPCError
+						? `Open dialog failed: [${error.code}] ${error.message}`
+						: "Open dialog failed",
+				);
+			},
+		}),
+	);
+
+	const pickSavePath = useMutation(
+		orpc.dialog.save.mutationOptions({
+			onSuccess: (chosen) => {
+				setSavePath(chosen);
+			},
+			onError: (error) => {
+				toast.error(
+					isDefinedError(error) || error instanceof ORPCError
+						? `Save dialog failed: [${error.code}] ${error.message}`
+						: "Save dialog failed",
+				);
+			},
+		}),
+	);
+
+	const showMessage = useMutation(
+		orpc.dialog.message.mutationOptions({
+			onSuccess: (result) => {
+				setDialogResult(result);
+			},
+			onError: (error) => {
+				toast.error(
+					isDefinedError(error) || error instanceof ORPCError
+						? `Message dialog failed: [${error.code}] ${error.message}`
+						: "Message dialog failed",
+				);
+			},
+		}),
+	);
+
 	const parsedPort = Number.parseInt(port, 10);
 
 	return (
@@ -128,15 +255,15 @@ export function PluginTab() {
 			<div className="flex min-h-full flex-col gap-6">
 				<Card className="border-primary/30 bg-card p-6">
 					<div className="mb-3 flex items-center justify-between">
-						<h3 className="font-semibold text-primary text-sm">
+						<h3 className="text-primary text-sm font-semibold">
 							Plugin-as-procedure — tauri.command("plugin:notification|…")
 						</h3>
-						<span className="font-mono text-muted-foreground text-xs">
+						<span className="text-muted-foreground font-mono text-xs">
 							no custom Rust command
 						</span>
 					</div>
 
-					<p className="mb-4 text-muted-foreground text-xs">
+					<p className="text-muted-foreground mb-4 text-xs">
 						The contract routes these procedures straight at the Tauri
 						notification plugin&apos;s IPC namespace — they are typed RPC calls
 						like every other procedure. This is{" "}
@@ -161,17 +288,17 @@ export function PluginTab() {
 							<span className="flex items-center gap-2 text-sm">
 								{permission === true ? (
 									<>
-										<CheckCircle2 className="h-4 w-4 text-success" />
+										<CheckCircle2 className="text-success h-4 w-4" />
 										<span className="text-success">granted</span>
 									</>
 								) : permission === false ? (
 									<>
-										<XCircle className="h-4 w-4 text-destructive" />
+										<XCircle className="text-destructive h-4 w-4" />
 										<span className="text-destructive">denied</span>
 									</>
 								) : (
 									<>
-										<HelpCircle className="h-4 w-4 text-muted-foreground" />
+										<HelpCircle className="text-muted-foreground h-4 w-4" />
 										<span className="text-muted-foreground">prompt (null)</span>
 									</>
 								)}
@@ -230,8 +357,8 @@ export function PluginTab() {
 					</div>
 
 					{log.length > 0 && (
-						<div className="rounded border border-primary/20 bg-background/50 p-3">
-							<p className="mb-2 font-mono text-[10px] text-muted-foreground uppercase tracking-wider">
+						<div className="border-primary/20 bg-background/50 rounded border p-3">
+							<p className="text-muted-foreground mb-2 font-mono text-[10px] tracking-wider uppercase">
 								Invoked
 							</p>
 							<div className="space-y-1">
@@ -251,12 +378,12 @@ export function PluginTab() {
 
 				<Card className="border-primary/30 bg-card p-6">
 					<div className="mb-3 flex items-center justify-between">
-						<h3 className="font-semibold text-primary text-sm">
+						<h3 className="text-primary text-sm font-semibold">
 							Network — plugin:network|*
 						</h3>
 						<button
 							type="button"
-							className="font-mono text-muted-foreground text-xs hover:text-primary"
+							className="text-muted-foreground hover:text-primary font-mono text-xs"
 							onClick={() => {
 								interfaces.refetch();
 								localNetworks.refetch();
@@ -266,7 +393,7 @@ export function PluginTab() {
 						</button>
 					</div>
 
-					<p className="mb-4 text-muted-foreground text-xs">
+					<p className="text-muted-foreground mb-4 text-xs">
 						Another plugin, typed procedures only: local network chips come from{" "}
 						<code>plugin:network|non_localhost_networks</code>, the interface
 						table from <code>plugin:network|get_non_empty_interfaces</code>.
@@ -279,27 +406,27 @@ export function PluginTab() {
 							{localNetworks.data.map((net) => (
 								<span
 									key={`${net.addr}/${net.prefix}`}
-									className="rounded border border-primary/30 bg-primary/10 px-2 py-1 font-mono text-primary text-xs"
+									className="border-primary/30 bg-primary/10 text-primary rounded border px-2 py-1 font-mono text-xs"
 								>
 									{net.addr}/{net.prefix}
 								</span>
 							))}
 						</div>
 					) : (
-						<p className="mb-4 text-muted-foreground text-xs">
+						<p className="text-muted-foreground mb-4 text-xs">
 							{localNetworks.isPending
 								? "Loading local networks…"
 								: "No routed local networks reported"}
 						</p>
 					)}
 
-					<div className="mb-4 overflow-hidden rounded border border-primary/20">
+					<div className="border-primary/20 mb-4 overflow-hidden rounded border">
 						{interfaces.isPending ? (
-							<p className="p-3 text-muted-foreground text-xs">
+							<p className="text-muted-foreground p-3 text-xs">
 								Loading interfaces…
 							</p>
 						) : interfaces.data?.length ? (
-							<div className="divide-y divide-primary/10">
+							<div className="divide-primary/10 divide-y">
 								{interfaces.data.map((iface) => (
 									<div
 										key={`${iface.index}-${iface.name}`}
@@ -308,12 +435,12 @@ export function PluginTab() {
 										<div className="flex items-center gap-2">
 											<span className="font-semibold">{iface.name}</span>
 											{iface.mac_addr && (
-												<span className="font-mono text-muted-foreground">
+												<span className="text-muted-foreground font-mono">
 													{iface.mac_addr}
 												</span>
 											)}
 										</div>
-										<div className="flex gap-2 font-mono text-muted-foreground">
+										<div className="text-muted-foreground flex gap-2 font-mono">
 											{iface.v4_addrs.map((addr) => (
 												<span key={addr.ip}>
 													{addr.ip}
@@ -325,7 +452,7 @@ export function PluginTab() {
 								))}
 							</div>
 						) : (
-							<p className="p-3 text-muted-foreground text-xs">
+							<p className="text-muted-foreground p-3 text-xs">
 								No interfaces with addresses
 							</p>
 						)}
@@ -375,8 +502,231 @@ export function PluginTab() {
 							Find free port
 						</Button>
 						{freePort !== null && (
-							<span className="font-mono text-primary text-xs">
+							<span className="text-primary font-mono text-xs">
 								→ {freePort}
+							</span>
+						)}
+					</div>
+				</Card>
+
+				<Card className="border-primary/30 bg-card p-6">
+					<div className="mb-3 flex items-center justify-between">
+						<h3 className="text-primary text-sm font-semibold">
+							Filesystem — plugin:fs|*
+						</h3>
+						<span className="text-muted-foreground font-mono text-xs">
+							read commands, token paths
+						</span>
+					</div>
+
+					<p className="text-muted-foreground mb-4 text-xs">
+						The fs plugin&apos;s own parameter names ride the call —{" "}
+						<code>path</code>, again no <code>input</code> courier. Token paths
+						like <code>$APPDATA/orpc-test/notes.txt</code> resolve against the
+						fs scope (<code>fs:default</code> grants app directory reads), and a
+						path picked through the dialog card carries the runtime read grant
+						that pick gave it. The plugin&apos;s write commands speak a
+						headers-plus-raw-body invoke protocol this link does not carry, so
+						the typed slice stays read only. <code>read_text_file</code> returns
+						the raw IPC body — an ArrayBuffer decoded here.
+					</p>
+
+					<div className="mb-4 grid gap-1.5">
+						<Label htmlFor="fs-path" className="text-muted-foreground text-xs">
+							Path (token or absolute)
+						</Label>
+						<Input
+							id="fs-path"
+							value={fsPath}
+							onChange={(e) => {
+								setFsPath(e.target.value);
+								resetFsResults();
+							}}
+							placeholder="$APPDATA/orpc-test/notes.txt"
+							className="h-9 font-mono"
+						/>
+					</div>
+
+					<div className="mb-4 flex flex-wrap items-center gap-2">
+						<Button
+							variant="outline"
+							className="shrink-0"
+							onClick={() =>
+								checkFsExists.mutate({ path: fsPath.trim() || fsPath })
+							}
+							disabled={checkFsExists.isPending || fsPath.trim().length === 0}
+						>
+							Exists?
+						</Button>
+						<span className="font-mono text-xs">
+							{checkFsExists.isPending ? (
+								"checking…"
+							) : fsExists === true ? (
+								<span className="text-success">exists</span>
+							) : fsExists === false ? (
+								<span className="text-destructive">missing</span>
+							) : null}
+						</span>
+						<Button
+							variant="outline"
+							className="shrink-0"
+							onClick={() => statFile.mutate({ path: fsPath.trim() || fsPath })}
+							disabled={statFile.isPending || fsPath.trim().length === 0}
+						>
+							Stat
+						</Button>
+						<Button
+							className="glow-hover shrink-0"
+							onClick={() =>
+								readTextFile.mutate({ path: fsPath.trim() || fsPath })
+							}
+							disabled={readTextFile.isPending || fsPath.trim().length === 0}
+						>
+							<FileText className="mr-2 h-4 w-4" />
+							Read text
+						</Button>
+					</div>
+
+					{fileStat && (
+						<p className="text-muted-foreground mb-4 font-mono text-xs">
+							{fileStat.isFile ? "file" : "directory"} · {fileStat.size} bytes ·{" "}
+							{fileStat.readonly ? "read only" : "writable"}
+							{typeof fileStat.mtime === "number"
+								? ` · modified ${new Date(fileStat.mtime).toISOString()}`
+								: ""}
+						</p>
+					)}
+
+					{fileText !== null && (
+						<div className="border-primary/20 bg-background/50 rounded border p-3">
+							<p className="text-muted-foreground mb-2 font-mono text-[10px] tracking-wider uppercase">
+								Decoded contents (first 512 bytes)
+							</p>
+							<pre className="max-h-40 overflow-auto font-mono text-xs whitespace-pre-wrap">
+								{fileText.slice(0, 512) || "(empty file)"}
+							</pre>
+						</div>
+					)}
+				</Card>
+
+				<Card className="border-primary/30 bg-card p-6">
+					<div className="mb-3 flex items-center justify-between">
+						<h3 className="text-primary text-sm font-semibold">
+							Dialog — plugin:dialog|*
+						</h3>
+						<span className="text-muted-foreground font-mono text-xs">
+							open · save · message
+						</span>
+					</div>
+
+					<p className="text-muted-foreground mb-4 text-xs">
+						The dialog plugin registers exactly three IPC commands.{" "}
+						<code>open</code> and <code>save</code> take the plugin&apos;s{" "}
+						<code>options</code> courier (filters, title, default path), while{" "}
+						<code>message</code> takes flat parameters — <code>message</code>,{" "}
+						<code>title</code>, <code>kind</code>, <code>buttons</code>. The
+						plugin&apos;s <code>ask</code> guest helper is a message round-trip
+						with <code>YesNo</code> buttons, so that pattern lives here too; the
+						result variant names ("Yes", "No",{" "}
+						<code>{"{ Custom: label }"}</code>) come back typed. An{" "}
+						<code>open</code> pick feeds the fs card&apos;s path input and
+						grants that file read scope for the session.
+					</p>
+
+					<div className="mb-4 flex flex-wrap items-center gap-2">
+						<Button
+							variant="outline"
+							className="shrink-0"
+							onClick={() =>
+								pickFile.mutate({
+									options: {
+										title: "Pick a file to inspect",
+										filters: [
+											{ name: "Text", extensions: ["txt", "md", "json"] },
+										],
+									},
+								})
+							}
+							disabled={pickFile.isPending}
+						>
+							<FolderOpen className="mr-2 h-4 w-4" />
+							Pick file
+						</Button>
+						<Button
+							variant="outline"
+							className="shrink-0"
+							onClick={() =>
+								pickSavePath.mutate({
+									options: {
+										title: "Choose a destination",
+										filters: [{ name: "Text", extensions: ["txt"] }],
+									},
+								})
+							}
+							disabled={pickSavePath.isPending}
+						>
+							<Save className="mr-2 h-4 w-4" />
+							Save path
+						</Button>
+						{savePath !== null && (
+							<span className="text-primary font-mono text-xs">
+								→ {savePath ?? "(cancelled)"}
+							</span>
+						)}
+					</div>
+
+					<div className="mb-4 grid gap-3">
+						<div className="grid gap-1.5">
+							<Label
+								htmlFor="dialog-message"
+								className="text-muted-foreground text-xs"
+							>
+								Message text
+							</Label>
+							<Input
+								id="dialog-message"
+								value={dialogMessage}
+								onChange={(e) => setDialogMessage(e.target.value)}
+								placeholder="Message shown in the native dialog"
+								className="h-9"
+							/>
+						</div>
+					</div>
+
+					<div className="flex flex-wrap items-center gap-2">
+						<Button
+							variant="outline"
+							className="shrink-0"
+							onClick={() =>
+								showMessage.mutate({ message: dialogMessage.trim() || "…" })
+							}
+							disabled={
+								showMessage.isPending || dialogMessage.trim().length === 0
+							}
+						>
+							<MessageSquare className="mr-2 h-4 w-4" />
+							Show message
+						</Button>
+						<Button
+							className="glow-hover shrink-0"
+							onClick={() =>
+								showMessage.mutate({
+									message: dialogMessage.trim() || "…",
+									buttons: "YesNo",
+								})
+							}
+							disabled={
+								showMessage.isPending || dialogMessage.trim().length === 0
+							}
+						>
+							Ask Yes/No
+						</Button>
+						{dialogResult !== null && (
+							<span className="text-primary font-mono text-xs">
+								→{" "}
+								{typeof dialogResult === "string"
+									? dialogResult
+									: dialogResult.Custom}
 							</span>
 						)}
 					</div>

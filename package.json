@@ -21,6 +21,9 @@
     }
   },
   "type": "module",
+  "resolutions": {
+    "@tanstack/query-core": "5.108.9"
+  },
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
