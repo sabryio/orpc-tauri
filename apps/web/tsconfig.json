@@ -1,7 +1,6 @@
 {
   "compilerOptions": {
     "strict": true,
-    "esModuleInterop": true,
     "jsx": "react-jsx",
     "target": "ESNext",
     "module": "ESNext",
@@ -11,13 +10,7 @@
     "rootDirs": ["."],
     "paths": {
       "@/*": ["./src/*"],
-      "@tauri-orpc-contract/ui/*": ["../../packages/ui/src/*"],
-      "npm:/effect@4.2.1/Scope": [
-        "../../node_modules/.bun/effect@4.2.1/node_modules/effect/dist/Scope.d.ts"
-      ],
-      "npm:@orpc/client@^2.0.0-beta.55": [
-        "../../node_modules/.bun/@jsr+sabryio__orpc-tauri@0.1.13/node_modules/@orpc/client/dist/index.d.ts"
-      ]
+      "@tauri-orpc-contract/ui/*": ["../../packages/ui/src/*"]
     }
   },
   "include": ["src"]

@@ -22,7 +22,7 @@
 		"@orpc/contract": "2.0.0-beta.55",
 		"@orpc/server": "2.0.0-beta.55",
 		"@orpc/tanstack-query": "2.0.0-beta.55",
-		"@sabryio/orpc-tauri": "npm:@jsr/sabryio__orpc-tauri@0.1.13",
+		"@sabryio/orpc-tauri": "workspace:*",
 		"@tailwindcss/vite": "^4.3.3",
 		"@tanstack/react-query": "^5.108.0",
 		"@tanstack/react-router": "^1.170.32",

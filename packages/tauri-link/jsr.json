@@ -1,11 +1,11 @@
 {
 	"name": "@sabryio/orpc-tauri",
-	"version": "0.1.13",
+	"version": "0.1.14",
 	"description": "Type-safe oRPC link for Tauri applications with dual streaming support (SSE events and native channels). Seamlessly bridge TypeScript and Rust with full end-to-end type safety.",
 	"exports": {
-		".": "./src/index.ts",
-		"./link": "./src/link.export.ts",
-		"./meta": "./src/meta.export.ts"
+		".": "./dist/index.js",
+		"./link": "./dist/link.export.js",
+		"./meta": "./dist/meta.export.js"
 	},
 	"imports": {
 		"@orpc/client": "npm:@orpc/client@^2.0.0-beta.55",
@@ -16,13 +16,9 @@
 	},
 	"publish": {
 		"include": [
-			"src",
+			"dist",
 			"README.md",
 			"LICENSE"
-		],
-		"exclude": [
-			"src/**/*.test.ts",
-			"src/testing"
 		]
 	}
 }

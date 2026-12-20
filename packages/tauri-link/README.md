@@ -72,20 +72,32 @@ contract.
 
 ## Installation
 
+### npm / Node / Bun
+
+```bash
+npm install @sabryio/orpc-tauri
+# or
+bun add @sabryio/orpc-tauri
+```
+
+The npm release ships the compiled `dist` build: plain ESM JavaScript with
+generated `.d.ts` declarations, so Node and Bun consumers type-check against
+declarations instead of transpiling source.
+
 ### JSR / Deno
 
 ```bash
-# Using JSR (recommended)
+# Using JSR
 npx jsr add @sabryio/orpc-tauri
 
 # Or with Deno
 deno add jsr:@sabryio/orpc-tauri
-
-# Or with Bun
-bunx jsr add @sabryio/orpc-tauri
 ```
 
-JSR is the only channel this package is published to. There is no npm release, so `npm install @sabryio/orpc-tauri` resolves nothing today — the `jsr` commands above are the whole install. JSR serves the TypeScript source, which Deno consumes directly and the JSR-to-npm proxy transpiles for Node and Bun.
+JSR serves the TypeScript source, which Deno consumes directly. Prefer this
+channel inside Deno projects; the `@jsr/sabryio__orpc-tauri` npm proxy of the
+JSR module still works, but the scoped npm package above is the canonical
+install for Node and Bun.
 
 ## Quick Start
 
@@ -101,8 +113,7 @@ cd my-app
 Install the required dependencies:
 
 ```bash
-npx jsr add @sabryio/orpc-tauri
-npm install @orpc/contract@beta @orpc/client@beta @orpc/tanstack-query@beta zod
+npm install @sabryio/orpc-tauri @orpc/contract@beta @orpc/client@beta @orpc/tanstack-query@beta zod
 ```
 
 ### Step 2: Define the Contract
@@ -178,7 +189,7 @@ uuid = { version = "1", features = ["v4", "serde"] }
 
 > **How the input envelope maps to command args:** oRPC clients invoke every
 > procedure with a `{ input: { ... } }` envelope. Tauri maps top-level JSON
-> keys to *named command arguments*, so that wrapper key becomes the
+> keys to _named command arguments_, so that wrapper key becomes the
 > command's `input` parameter and its fields are the inner object — no
 > unwrapping code is needed and the Rust struct stays flat:
 >
@@ -929,9 +940,9 @@ rid entirely:
 
 ```typescript
 const chat = await link.duplex(
-	["chat", "chat_session"], // streaming procedure — the session
-	{ send: ["chat", "chat_session_send"] }, // paired unary command
-	{ signal, startInput: { room } },
+  ["chat", "chat_session"], // streaming procedure — the session
+  { send: ["chat", "chat_session_send"] }, // paired unary command
+  { signal, startInput: { room } },
 );
 
 for await (const msg of chat) renderMessage(msg); // Rust → JS
@@ -958,16 +969,18 @@ Contract pieces (send payload excludes `handle`; the injected rid always
 wins over whatever the payload claims):
 
 ```typescript
-chat_session: oc
-	.meta(tauri.channel("on_event"))
-	.input(z.object({ input: z.object({ room: z.string() }) }))
-	.output(asyncIteratorObject(ChatMessageSchema));
+chat_session: oc.meta(tauri.channel("on_event"))
+  .input(z.object({ input: z.object({ room: z.string() }) }))
+  .output(asyncIteratorObject(ChatMessageSchema));
 
-chat_session_send: oc
-	.input(z.object({
-		input: z.object({ handle: ResourceHandleSchema, text: z.string().max(2000) }),
-	}))
-	.output(z.void());
+chat_session_send: oc.input(
+  z.object({
+    input: z.object({
+      handle: ResourceHandleSchema,
+      text: z.string().max(2000),
+    }),
+  }),
+).output(z.void());
 ```
 
 Behavior:

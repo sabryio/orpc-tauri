@@ -17,17 +17,20 @@ If you need to learn more about particular Effect APIs and concepts that the gui
 ## Architecture
 
 ### Public API (Promise-based)
+
 - `src/public-api.ts` - TauriLink class, backward compatible API
 - `src/error-converter.ts` - Converts Effect errors to ORPCError at boundary
 - Returns `Promise<T>` for unary calls, `AsyncIterableIterator<T>` for streaming
 
 ### Effect Internals
+
 - `src/link.ts` - EffectTauriLink orchestrator, coordinates services and streaming
 - `src/services/` - Injectable Effect services (invoker, listener, channel-factory)
 - `src/streaming/` - Effect.Stream implementations (event-stream, channel-stream, stream-adapter, utilities)
 - `src/errors.ts` - Typed error classes (TauriInvokeError, TauriListenError, StreamError, ValidationError, AbortError)
 
 ### Shared Utilities
+
 - `src/resolvers/contract-validator.ts` - Contract structure validation
 - `src/resolvers/procedure-resolver.ts` - Extract metadata from contract paths
 - `src/metadata.ts` - Tauri metadata builder (tauri.command, tauri.listen, tauri.channel, tauri.transport)
@@ -36,24 +39,24 @@ If you need to learn more about particular Effect APIs and concepts that the gui
 
 ## Key files
 
-| File                              | Owns                                                    |
-| --------------------------------- | ------------------------------------------------------- |
-| src/public-api.ts                 | Promise facade over Effect implementation               |
-| src/link.ts                       | Effect-based orchestrator (EffectTauriLink)             |
-| src/services/invoker.ts           | TauriInvoker service (wraps tauri.invoke)               |
-| src/services/listener.ts          | TauriListener service (wraps tauri.listen, auto-cleanup)|
-| src/services/channel-factory.ts   | TauriChannelFactory service (creates Tauri Channels)    |
-| src/streaming/event-stream.ts     | SSE event streaming with Effect.Stream                  |
-| src/streaming/channel-stream.ts   | Tauri channel streaming with Effect.Stream              |
-| src/streaming/stream-adapter.ts   | Convert Effect.Stream to AsyncIterableIterator          |
-| src/streaming/event-name-strategy.ts | Generate unique event names per stream               |
-| src/streaming/sse-types.ts        | SSE event structure and metadata attachment             |
-| src/streaming/progress.ts         | Transfer progress parsing (`progress:` control envelopes) |
-| src/errors.ts                     | Typed error classes for internal error handling         |
-| src/error-converter.ts            | Convert Effect errors to ORPCError at boundary          |
-| src/resolvers/contract-validator.ts  | Contract structure validation                        |
-| src/resolvers/procedure-resolver.ts  | Extract metadata from contract paths                 |
-| src/metadata.ts                   | Tauri metadata builder (tauri.command, tauri.listen, tauri.channel, tauri.transport) |
+| File                                 | Owns                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------ |
+| src/public-api.ts                    | Promise facade over Effect implementation                                            |
+| src/link.ts                          | Effect-based orchestrator (EffectTauriLink)                                          |
+| src/services/invoker.ts              | TauriInvoker service (wraps tauri.invoke)                                            |
+| src/services/listener.ts             | TauriListener service (wraps tauri.listen, auto-cleanup)                             |
+| src/services/channel-factory.ts      | TauriChannelFactory service (creates Tauri Channels)                                 |
+| src/streaming/event-stream.ts        | SSE event streaming with Effect.Stream                                               |
+| src/streaming/channel-stream.ts      | Tauri channel streaming with Effect.Stream                                           |
+| src/streaming/stream-adapter.ts      | Convert Effect.Stream to AsyncIterableIterator                                       |
+| src/streaming/event-name-strategy.ts | Generate unique event names per stream                                               |
+| src/streaming/sse-types.ts           | SSE event structure and metadata attachment                                          |
+| src/streaming/progress.ts            | Transfer progress parsing (`progress:` control envelopes)                            |
+| src/errors.ts                        | Typed error classes for internal error handling                                      |
+| src/error-converter.ts               | Convert Effect errors to ORPCError at boundary                                       |
+| src/resolvers/contract-validator.ts  | Contract structure validation                                                        |
+| src/resolvers/procedure-resolver.ts  | Extract metadata from contract paths                                                 |
+| src/metadata.ts                      | Tauri metadata builder (tauri.command, tauri.listen, tauri.channel, tauri.transport) |
 
 ## Commands
 
@@ -66,6 +69,10 @@ bun run test
 
 # Run tests in watch mode
 bun run test --watch
+
+# Publish (bump the version in package.json AND jsr.json first)
+bun run publish:npm
+bun run publish:jsr
 ```
 
 ## Conventions
@@ -99,22 +106,26 @@ bun run test --watch
 ## Effect Internals
 
 ### Resource Safety
+
 - **Automatic cleanup:** `Effect.Scope` ensures listeners are unregistered on exit/error/interruption
 - **No manual tracking:** Old implementation tracked `unlisten` functions manually (leak-prone)
 - **Stream lifecycle:** Effect.Stream handles backpressure and termination automatically
 
 ### Typed Error Channels
+
 - **Five error types:** TauriInvokeError, TauriListenError, StreamError, ValidationError, AbortError
 - **Boundary conversion:** Internal typed errors → ORPCError at public API
 - **Preserved 'defined' flag:** Contract-defined errors flow through correctly (`isDefinedError()` works)
 
 ### Service Layers (Dependency Injection)
+
 - **TauriInvoker:** Wraps `tauri.invoke()`, returns `Effect<T, TauriInvokeError>`
 - **TauriListener:** Wraps `tauri.listen()`, auto-unlisten via Scope
 - **TauriChannelFactory:** Wraps `new Channel<T>()`, typed error on creation failure
 - **Testing:** Services mocked via `Layer.succeed()` for isolated tests
 
 ### Streaming
+
 - **Effect.Stream primitives:** Replace 250 lines of manual queue/callback code with ~75 lines declarative
 - **Bounded queue:** Stream adapter prevents OOM under fast producers (old StreamIterator was unbounded)
 - **SSE mode:** Listen to data/done/error events, emit via Stream
@@ -138,11 +149,12 @@ Several fixes on `fix/link-correctness` carry their test in the same commit as t
 
 Three instances of this shape were found while building the branch. Two other tests (`public-api.test.ts`, `event-stream.test.ts`) are contract tests that pin behaviour which was itself the bug, and are labelled as such in their commit messages.
 
-## Two publish shapes, one source tree
+## One artifact, two registries
 
-- **JSR** publishes the TypeScript source: `jsr.json` exports point at `src/*.ts` and `publish.include` is `src`. Relative imports in `src` therefore carry explicit `.ts` extensions, which Deno requires.
-- **npm** publishes the build: `package.json` exports point at `dist`, produced by `tsc --project tsconfig.build.json`. `allowImportingTsExtensions` plus `rewriteRelativeImportExtensions` in `tsconfig.json` rewrite those `.ts` specifiers to `.js` on emit, so the npm output stays ordinary ESM with explicit extensions.
+- Both channels publish the SAME compiled artifact: `tsc --project tsconfig.build.json` emits `dist` as plain ESM JavaScript (`.js`) with generated declarations (`.d.ts`) and maps. `package.json` exports and `jsr.json` exports both point at those `dist` entry files, and each manifest's `publish.include` carries `dist` (plus README and LICENSE). The TypeScript source never leaves the repo.
+- npm ships it as the scoped package `@sabryio/orpc-tauri` via `bun run publish:npm` (`--access public`). JSR ships the same `dist` via `bun run publish:jsr` — the shape that already worked at 0.1.12, when `jsr.json` exports pointed at `dist/index.js`. Because the published module graph is JavaScript plus `.d.ts`, the JSR-to-npm mirror (`@jsr/sabryio__orpc-tauri`) is also a valid compile target for Node/Bun consumers: `tsc` resolves declarations, and no Deno `npm:` specifier appears inside any published file. Those specifiers exist only in the `jsr.json` `imports` map, which Deno uses to resolve the peer dependencies while it type-checks the module.
+- `apps/web` still consumes the workspace package (`"@sabryio/orpc-tauri": "workspace:*"`) and type-checks against its `dist` declarations; turbo's `check-types` task depends on `^build`, so a fresh clone compiles the package before the app runs `tsc`. Version bumps must land in `package.json` and `jsr.json` in the same change.
 
-Consequence: do not "tidy" a relative import back to an extensionless one, and do not remove `rewriteRelativeImportExtensions` — either breaks one of the two channels.
+Consequence: do not "tidy" a relative import back to an extensionless one, and do not remove `rewriteRelativeImportExtensions` — `src` imports carry explicit `.ts` extensions, and the build rewrites them to `.js` on emit.
 
-`jsr publish` currently needs `--allow-slow-types` (see `publish:jsr:dry`): ten symbols in the public API are Effect `Context.Service` and `Data.TaggedError` expressions whose types the JSR analyzer will not infer without running the checker. Publishing works; automatic `.d.ts` generation for Node and faster consumer type-checking do not. Fixing them is its own piece of work.
+`--allow-slow-types` stays on the JSR publish commands as a guard. It was required in the era when JSR served `src` (ten public symbols are Effect `Context.Service` and `Data.TaggedError` expressions the analyzer cannot infer); with `dist` plus `.d.ts` published the analyzer reads declarations instead, so the flag should be a no-op there.
