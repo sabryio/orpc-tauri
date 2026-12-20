@@ -59,6 +59,7 @@ impl Resource for ChatSession {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ChatSessionInput {
     pub room: String,
 }
@@ -182,6 +183,7 @@ pub async fn chat_session(
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ChatSendInput {
     pub handle: HandleInput,
     pub text: String,

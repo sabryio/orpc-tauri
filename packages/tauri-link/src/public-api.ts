@@ -1,22 +1,23 @@
 import { Effect, Layer } from "effect";
-import { injectContextArg, resolveCallContext } from "./call-context";
-import { camelCase } from "./casing";
-import { DEFAULT_PARAMS, GLOBAL_EVENT_NAMES } from "./constants";
-import { toORPCError } from "./error-converter";
-import type { ContractValidationError } from "./errors";
-import { AbortError, TimeoutError } from "./errors";
-import type { StreamConfig } from "./link";
-import { EffectTauriLink } from "./link";
-import { validateContract } from "./resolvers/contract-validator";
-import { ProcedureResolver } from "./resolvers/procedure-resolver";
-import type { RustResourceHandle } from "./resource-handle";
-import { fromCustomInvoke, TauriInvokerLive } from "./services/invoker";
-import { ConsoleLoggerLive, fromSimpleLogger, Logger } from "./services/logger";
-import { closeResource } from "./services/resource";
-import type { EventNameStrategy } from "./streaming/event-name-strategy";
-import { DefaultEventNameStrategy } from "./streaming/event-name-strategy";
-import { makeProgressParser } from "./streaming/progress";
-import type { ProgressInfo } from "./streaming/progress-types";
+import { injectContextArg, resolveCallContext } from "./call-context.ts";
+import { camelCase } from "./casing.ts";
+import { DEFAULT_PARAMS, GLOBAL_EVENT_NAMES } from "./constants.ts";
+import { toORPCError } from "./error-converter.ts";
+import type { ContractValidationError } from "./errors.ts";
+import { AbortError, TimeoutError } from "./errors.ts";
+import type { StreamConfig } from "./link.ts";
+import { EffectTauriLink } from "./link.ts";
+import { validateContract } from "./resolvers/contract-validator.ts";
+import { ProcedureResolver } from "./resolvers/procedure-resolver.ts";
+import type { RustResourceHandle } from "./resource-handle.ts";
+import type { StreamLifecycle } from "./streaming/stream-utils.ts";
+import { fromCustomInvoke, TauriInvokerLive } from "./services/invoker.ts";
+import { ConsoleLoggerLive, fromSimpleLogger, Logger } from "./services/logger.ts";
+import { closeResource } from "./services/resource.ts";
+import type { EventNameStrategy } from "./streaming/event-name-strategy.ts";
+import { DefaultEventNameStrategy } from "./streaming/event-name-strategy.ts";
+import { makeProgressParser } from "./streaming/progress.ts";
+import type { ProgressInfo } from "./streaming/progress-types.ts";
 import type {
 	CallOptions,
 	Contract,
@@ -25,7 +26,7 @@ import type {
 	TauriLinkOptions,
 	TauriResourceConfig,
 	TauriTransportConfig,
-} from "./types";
+} from "./types.ts";
 
 /**
  * Named boundary cast for streaming returns.
@@ -158,7 +159,7 @@ export class TauriLink<TContext = unknown> {
 							callOptions?.onProgress,
 							timeoutMs,
 							callOptions?.signal,
-							self.resolver.getResource(path),
+							self.streamLifecycle(path, streamInput),
 							onHandle,
 						),
 					);
@@ -172,7 +173,7 @@ export class TauriLink<TContext = unknown> {
 						callOptions?.onProgress,
 						timeoutMs,
 						callOptions?.signal,
-						self.resolver.getResource(path),
+						self.streamLifecycle(path, streamInput),
 						onHandle,
 					),
 				);
@@ -246,6 +247,22 @@ export class TauriLink<TContext = unknown> {
 			),
 		);
 	}
+	/**
+	 * Teardown plan for a streaming call: the announced resource (if the
+	 * command sends one) or, when it sends none, the cancel command the
+	 * contract declared — carrying the same args the stream was started with.
+	 */
+	private streamLifecycle(
+		path: string[],
+		streamInput: unknown,
+	): StreamLifecycle {
+		return {
+			resource: this.resolver.getResource(path),
+			cancel: this.resolver.getCancel(path),
+			cancelInput: streamInput,
+		};
+	}
+
 	private createEventStream<TOutput>(
 		commandName: string,
 		input: unknown,
@@ -253,7 +270,7 @@ export class TauriLink<TContext = unknown> {
 		onProgress?: (info: ProgressInfo) => void,
 		timeoutMs?: number,
 		signal?: AbortSignal,
-		resource?: TauriResourceConfig,
+		lifecycle?: StreamLifecycle,
 		onHandle?: (rid: number) => void,
 	): AsyncIterableIterator<TOutput> {
 		const listenConfig =
@@ -264,42 +281,32 @@ export class TauriLink<TContext = unknown> {
 
 		let streamId: string;
 		let eventNames: { data: string; error: string; done: string };
-		let inputWithStreamParams: unknown;
+		// Parameter names the stream layer injects. Stream parameters are added
+		// exactly once, by `event-stream` — the layer that resolves the id.
+		let streamIdParam: string | undefined;
+		let eventNamesParam: string | undefined;
 
 		if (hasStreamIdConfig && listenConfig) {
 			// Case 1: Unique stream ID per call (default behavior)
 			const idValue = listenConfig.id!.value;
 			streamId = typeof idValue === "function" ? idValue() : idValue;
+			streamIdParam = listenConfig.id!.name;
 
 			// Use custom event generator or default strategy
 			if (listenConfig.events) {
 				eventNames = listenConfig.events.generator(streamId);
-				// Include both streamId and eventNames in input
-				inputWithStreamParams = {
-					...(input as Record<string, unknown>),
-					[listenConfig.id!.name]: streamId,
-					[listenConfig.events.name]: eventNames,
-				};
+				eventNamesParam = listenConfig.events.name;
 			} else {
-				// Use default event name strategy with unique stream ID
 				eventNames = this.eventNameStrategy.getEventNames(streamId);
-				// Include only streamId in input
-				inputWithStreamParams = {
-					...(input as Record<string, unknown>),
-					[listenConfig.id!.name]: streamId,
-				};
 			}
 		} else {
-			// Case 2: Global event names (no stream ID in input)
-			// Use global default event names without unique ID
-			streamId = ""; // No stream ID
+			// Case 2: Global event names — no stream parameters at all.
+			streamId = "";
 			eventNames = {
 				data: GLOBAL_EVENT_NAMES.DATA,
 				error: GLOBAL_EVENT_NAMES.ERROR,
 				done: GLOBAL_EVENT_NAMES.DONE,
 			};
-			// Don't add any stream parameters to input
-			inputWithStreamParams = input;
 		}
 
 		const config: StreamConfig = {
@@ -307,12 +314,16 @@ export class TauriLink<TContext = unknown> {
 			listenConfig: {
 				streamId: () => streamId,
 				getEventNames: () => eventNames,
+				streamIdParam,
+				eventNamesParam,
 			},
 			onProgress,
 			progressParser: makeProgressParser(listenConfig?.progress),
 			timeoutMs,
 			signal,
-			resource,
+			resource: lifecycle?.resource,
+			cancel: lifecycle?.cancel,
+			cancelInput: lifecycle?.cancelInput,
 			onHandle,
 		};
 
@@ -320,7 +331,7 @@ export class TauriLink<TContext = unknown> {
 		// `invoke` option.
 		return EffectTauriLink.stream<unknown, TOutput>(
 			commandName,
-			inputWithStreamParams,
+			input,
 			config,
 			this.appLayer,
 		);
@@ -333,7 +344,7 @@ export class TauriLink<TContext = unknown> {
 		onProgress?: (info: ProgressInfo) => void,
 		timeoutMs?: number,
 		signal?: AbortSignal,
-		resource?: TauriResourceConfig,
+		lifecycle?: StreamLifecycle,
 		onHandle?: (rid: number) => void,
 	): AsyncIterableIterator<TOutput> {
 		const channelConfig =
@@ -353,7 +364,9 @@ export class TauriLink<TContext = unknown> {
 			progressParser: makeProgressParser(channelConfig?.progress),
 			timeoutMs,
 			signal,
-			resource,
+			resource: lifecycle?.resource,
+			cancel: lifecycle?.cancel,
+			cancelInput: lifecycle?.cancelInput,
 			onHandle,
 		};
 
@@ -468,10 +481,15 @@ export class TauriLink<TContext = unknown> {
 			ridReject(error);
 		};
 
+		let detachAbort: (() => void) | undefined;
 		if (options?.signal) {
+			const signal = options.signal;
 			const onAbort = () =>
 				settleRid(new AbortError({ reason: "Duplex session aborted" }));
-			options.signal.addEventListener("abort", onAbort, { once: true });
+			signal.addEventListener("abort", onAbort, { once: true });
+			// A page-lifetime signal outlives every session: without this the
+			// listener (and the session it closes over) is kept forever.
+			detachAbort = () => signal.removeEventListener("abort", onAbort);
 		}
 
 		const callOptions: CallOptions<TContext> = {
@@ -482,7 +500,13 @@ export class TauriLink<TContext = unknown> {
 
 		const iterator = await this.callInternal<unknown, TMessage>(
 			start,
-			{ input: options?.startInput },
+			// Only wrap when there is something to wrap: a Rust command with no
+			// parameters must not be handed an `input` key at all, which
+			// serializes to a missing (or null) argument and fails a required
+			// `input` parameter.
+			options?.startInput === undefined
+				? undefined
+				: { input: options.startInput },
 			callOptions,
 			// onHandle — first announcement wins (de-duplicated here).
 			(rid) => {
@@ -509,7 +533,10 @@ export class TauriLink<TContext = unknown> {
 					{ signal: options?.signal, context: options?.context },
 				);
 			},
-			(error) => settleRid(error ?? new Error("Duplex session closed")),
+			(error) => {
+				detachAbort?.();
+				settleRid(error ?? new Error("Duplex session closed"));
+			},
 		);
 	}
 }
@@ -517,13 +544,16 @@ export class TauriLink<TContext = unknown> {
 /**
  * The public session state machine over an inner stream iterator.
  *
+ * Exported for tests only (`@internal`) — construct it through
+ * `TauriLink.duplex`.
+ *
  * Delegates iteration (delegating `.return()` is what keeps `break` wired
  * to rid autoClose) and routes `send()` through the rid deferred: sends
  * arriving before the `handle:<rid>` announcement queue on the deferred
  * and either fire once it lands, or reject with the session's terminal
  * outcome (normal end, failure, or abort) — a queued send can never hang.
  */
-class DuplexSessionIterator<TMessage, TSendPayload>
+export class DuplexSessionIterator<TMessage, TSendPayload>
 	implements DuplexSession<TMessage, TSendPayload>
 {
 	constructor(
@@ -569,10 +599,15 @@ class DuplexSessionIterator<TMessage, TSendPayload>
 
 	async throw(error?: unknown): Promise<IteratorResult<TMessage, undefined>> {
 		try {
-			return (
-				(await this.iterator.throw?.(error)) ??
-				({ done: true } as IteratorResult<TMessage, undefined>)
-			);
+			const result = await this.iterator.throw?.(error);
+			if (result === undefined) {
+				// No `throw` on the inner iterator: the session is over, and
+				// queued senders must learn that instead of waiting for a rid
+				// that will never land.
+				this.onTerminal(error ?? new Error("Duplex session closed"));
+				return { done: true } as IteratorResult<TMessage, undefined>;
+			}
+			return result;
 		} catch (e) {
 			this.onTerminal(e);
 			throw e;

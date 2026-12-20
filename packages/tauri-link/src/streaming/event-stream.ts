@@ -1,28 +1,42 @@
 import { Effect, type Stream } from "effect";
-import type { StreamError } from "../errors";
-import type { TauriInvoker } from "../services/invoker";
-import { TauriListener } from "../services/listener";
-import { parseProgress } from "./progress";
-import type { ProgressInfo } from "./progress-types";
-import { attachEventMeta, type SseEvent } from "./sse-types";
+import type { StreamError } from "../errors.ts";
+import type { TauriInvoker } from "../services/invoker.ts";
+import { TauriListener } from "../services/listener.ts";
+import { parseProgress } from "./progress.ts";
+import type { ProgressInfo } from "./progress-types.ts";
+import { attachEventMeta, type SseEvent } from "./sse-types.ts";
 import {
 	captureHandleAnnouncement,
 	createQueueStream,
 	forkInvoke,
 	type ResourceRidSlot,
-	resourceTeardown,
-} from "./stream-utils";
+	type StreamLifecycle,
+	streamTeardown,
+} from "./stream-utils.ts";
 
 /**
  * Configuration for SSE event streaming.
  */
 export interface EventStreamConfig {
+	/**
+	 * Resolves the stream id for this call. An empty string means "global
+	 * event names": nothing is injected into the invoke args, and every
+	 * listener shares the app-wide `data` / `error` / `done` names.
+	 */
 	readonly streamId: () => string;
 	readonly getEventNames: (streamId: string) => {
 		readonly data: string;
 		readonly error: string;
 		readonly done: string;
 	};
+	/** Rust parameter that receives the stream id. Default `streamId`. */
+	readonly streamIdParam?: string;
+	/**
+	 * Rust parameter that receives the event-name map. Only injected when the
+	 * contract declared a custom `events` generator — otherwise the Rust side
+	 * derives the names from the stream id.
+	 */
+	readonly eventNamesParam?: string;
 }
 
 /**
@@ -44,7 +58,7 @@ export const createEventStream = <T>(
 	config: EventStreamConfig,
 	onProgress?: (info: ProgressInfo) => void,
 	progressParser?: (comment: string) => ProgressInfo | undefined,
-	resource?: { readonly autoClose?: boolean },
+	lifecycle?: StreamLifecycle,
 	onHandle?: (rid: number) => void,
 ): Stream.Stream<T, StreamError, TauriInvoker | TauriListener> =>
 	createQueueStream<T, TauriInvoker | TauriListener>((emit) =>
@@ -97,20 +111,26 @@ export const createEventStream = <T>(
 			// `.return()`), close the announced rid — cancels the Rust task.
 			// Normal completion: Rust owns its lifecycle.
 			yield* Effect.addFinalizer((exit) =>
-				resourceTeardown(ridSlot, resource, exit),
+				streamTeardown(ridSlot, lifecycle, exit),
 			);
 
 			// Start the stream by invoking the command (fork it so we don't
-			// block); the request context rides inside the args under the
-			// reserved `context` key — injected by the public API.
-			yield* forkInvoke(
-				command,
-				{
-					...(input as Record<string, unknown>),
-					streamId,
-					eventNames: events,
-				},
-				(error) => emit.error({ streamId, cause: error }),
+			// block). Stream parameters are injected here and only here — the
+			// layer that owns the stream id also owns how it reaches Rust — so
+			// a caller cannot end up with the same key injected twice under two
+			// different names. The request context already rides inside `input`.
+			const args: Record<string, unknown> = {
+				...(input as Record<string, unknown>),
+			};
+			if (streamId !== "") {
+				args[config.streamIdParam ?? "streamId"] = streamId;
+				if (config.eventNamesParam !== undefined) {
+					args[config.eventNamesParam] = events;
+				}
+			}
+
+			yield* forkInvoke(command, args, (error) =>
+				emit.error({ streamId, cause: error }),
 			);
 		}),
 	);

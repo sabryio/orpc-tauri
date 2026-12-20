@@ -1,10 +1,10 @@
 import type { Channel } from "@tauri-apps/api/core";
 import { Effect, Exit, Layer, Stream } from "effect";
 import { describe, expect, it, vi } from "vitest";
-import { TauriChannelFactory } from "../services/channel-factory";
-import { TauriInvoker } from "../services/invoker";
-import { createChannelStream } from "./channel-stream";
-import type { ProgressInfo } from "./progress-types";
+import { TauriChannelFactory } from "../services/channel-factory.ts";
+import { TauriInvoker } from "../services/invoker.ts";
+import { createChannelStream } from "./channel-stream.ts";
+import type { ProgressInfo } from "./progress-types.ts";
 
 describe("createChannelStream", () => {
 	it("should emit messages from channel", async () => {
@@ -504,7 +504,7 @@ describe("createChannelStream", () => {
 			channel: Channel<unknown>,
 			invokeScript: (command: string) => void,
 			resource?: { readonly autoClose?: boolean },
-		): Promise<{ closes: CloseCall[] }> => {
+		): Promise<{ closes: CloseCall[]; values: string[]; failed: boolean }> => {
 			const closes: CloseCall[] = [];
 
 			const mockFactory = Layer.succeed(
@@ -534,10 +534,10 @@ describe("createChannelStream", () => {
 				"onEvent",
 				undefined,
 				undefined,
-				resource,
+				{ resource },
 			);
 
-			await Effect.runPromiseExit(
+			const exit = await Effect.runPromiseExit(
 				stream.pipe(
 					Stream.runCollect,
 					Effect.provide(Layer.mergeAll(mockFactory, mockInvoker)),
@@ -545,7 +545,11 @@ describe("createChannelStream", () => {
 				),
 			);
 
-			return { closes };
+			return {
+				closes,
+				values: Exit.isSuccess(exit) ? Array.from(exit.value) : [],
+				failed: Exit.isFailure(exit),
+			};
 		};
 
 		it("closes the announced rid when the stream fails", async () => {
@@ -562,12 +566,16 @@ describe("createChannelStream", () => {
 
 		it("never closes on normal completion (done) — Rust owns its lifecycle", async () => {
 			const channel = makeChannel();
-			const { closes } = await runStream(channel, () => {
+			const { closes, values, failed } = await runStream(channel, () => {
 				channel.onmessage?.({ comment: "handle:42" });
 				channel.onmessage?.({ event: "message", data: "chunk" });
 				channel.onmessage?.({ event: "done" });
 			});
 
+			// The values are the point: a stream that closes nothing but also
+			// yields nothing would pass an absence-only assertion.
+			expect(values).toEqual(["chunk"]);
+			expect(failed).toBe(false);
 			expect(closes).toEqual([]);
 		});
 
@@ -586,7 +594,7 @@ describe("createChannelStream", () => {
 
 		it("autoClose: false keeps the resource fully manual", async () => {
 			const channel = makeChannel();
-			const { closes } = await runStream(
+			const { closes, values, failed } = await runStream(
 				channel,
 				() => {
 					channel.onmessage?.({ comment: "handle:42" });
@@ -595,15 +603,19 @@ describe("createChannelStream", () => {
 				{ autoClose: false },
 			);
 
+			expect(values).toEqual([]);
+			expect(failed).toBe(true);
 			expect(closes).toEqual([]);
 		});
 
 		it("no handle announcement → close never invoked (backward compatible)", async () => {
 			const channel = makeChannel();
-			const { closes } = await runStream(channel, () => {
+			const { closes, values, failed } = await runStream(channel, () => {
 				channel.onmessage?.({ event: "error", error: new Error("boom") });
 			});
 
+			expect(values).toEqual([]);
+			expect(failed).toBe(true);
 			expect(closes).toEqual([]);
 		});
 	});

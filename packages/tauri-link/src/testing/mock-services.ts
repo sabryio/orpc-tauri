@@ -1,9 +1,9 @@
 import { Effect, Layer } from "effect";
 import type { Scope } from "effect/Scope";
-import { TauriInvoker } from "../services/invoker";
-import { TauriListener } from "../services/listener";
-import { TauriChannelFactory } from "../services/channel-factory";
-import { TauriInvokeError, TauriListenError } from "../errors";
+import { TauriInvoker } from "../services/invoker.ts";
+import { TauriListener } from "../services/listener.ts";
+import { TauriChannelFactory } from "../services/channel-factory.ts";
+import { TauriInvokeError, TauriListenError } from "../errors.ts";
 import type { Channel } from "@tauri-apps/api/core";
 
 /**

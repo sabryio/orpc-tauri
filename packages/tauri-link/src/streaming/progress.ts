@@ -7,7 +7,7 @@
  * optional; malformed envelopes are ignored silently, never thrown.
  * Consumed by both `channel-stream.ts` and `event-stream.ts`.
  */
-import type { ChannelProgressConfig, ProgressInfo } from "./progress-types";
+import type { ChannelProgressConfig, ProgressInfo } from "./progress-types.ts";
 
 export const PROGRESS_PREFIX = "progress:";
 

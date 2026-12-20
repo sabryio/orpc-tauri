@@ -37,6 +37,39 @@
 | ⚡ **Resource Safe**      | Automatic cleanup and memory management               |
 | ✅ **Rust Resources**     | Resource-backed streams with server-side cancellation |
 
+## Security model
+
+Read this before building on the link. It is short and it is the difference
+between a typed client and a safe one.
+
+**The contract types the client. It does not constrain the renderer.** Route
+keys become Tauri command names at runtime, and any JavaScript running in the
+webview can call `invoke` with any registered command and any arguments. It
+does not need the link, the contract, or a typed client, and Zod never runs.
+
+**Tauri does not gate application commands through capabilities.** Tauri v2
+capabilities cover plugin commands. Commands registered in
+`generate_handler!` are callable from the webview without a capability entry,
+which is why a `capabilities/*.json` listing only core and plugin permissions
+is not a restriction on your own commands.
+
+**So the real surface is the Rust command set.** Two rules follow, and they
+are not optional:
+
+1. Keep it minimal. Every registered command is reachable by any script in
+   your frontend, including one that got there through a compromised
+   dependency or an XSS in rendered content.
+2. Validate inside the command. The link's types stop your own code from
+   calling the wrong thing; they do not stop an attacker from calling
+   anything. Any command that touches the filesystem, the network, or the
+   user's data has to check its own inputs, and a path argument needs
+   canonicalization against a fixed root, not a string prefix check.
+
+A compromised renderer owns the machine. The only defence is the command set
+and the validation inside it, which is why the demo's `raw_download`
+constrains paths to the app data directory in Rust rather than trusting the
+contract.
+
 ## Installation
 
 ### JSR / Deno
@@ -52,7 +85,7 @@ deno add jsr:@sabryio/orpc-tauri
 bunx jsr add @sabryio/orpc-tauri
 ```
 
-The JSR channel delivers the original TypeScript sources (Deno-native). Node/Bun consumers who install through the JSR->npm proxy get the transpiled runtime, but the type story there is weaker — prefer the npm package when your project type-checks with `tsc`.
+JSR is the only channel this package is published to. There is no npm release, so `npm install @sabryio/orpc-tauri` resolves nothing today — the `jsr` commands above are the whole install. JSR serves the TypeScript source, which Deno consumes directly and the JSR-to-npm proxy transpiles for Node and Bun.
 
 ## Quick Start
 
@@ -708,7 +741,7 @@ Guarantees:
 
 #### Transfer Progress Setup
 
-`onProgress` is typed via an ambient augmentation of `@orpc/client`. The `./augment` subpath is available for **npm installs** only — JSR prohibits packages from including module augmentation files.
+`onProgress` is typed via an ambient augmentation of `@orpc/client`. The `./augment` subpath is intended for npm installs, and npm is not published yet — JSR prohibits packages from including module augmentation files, so on the JSR route use the `declare module` block below. Once an npm release exists, the two npm recipes underneath apply unchanged.
 
 **npm — triple-slash reference in a `.d.ts` file (recommended)**
 

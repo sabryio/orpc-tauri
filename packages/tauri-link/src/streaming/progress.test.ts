@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeProgressParser, parseProgress } from "./progress";
+import { makeProgressParser, parseProgress } from "./progress.ts";
 
 describe("parseProgress", () => {
 	it("parses a full progress comment", () => {

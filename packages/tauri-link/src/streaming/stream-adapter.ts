@@ -1,5 +1,5 @@
 import { Context, Stream } from "effect";
-import { toORPCError } from "../error-converter";
+import { toORPCError } from "../error-converter.ts";
 
 /**
  * Converts an Effect.Stream into an AsyncIterableIterator for the public API.
@@ -42,7 +42,20 @@ export async function* streamToAsyncIterator<T, E>(
 		// resource-backed streams) closes the announced Rust resource.
 		// Completed streams just release the lock.
 		if (!finished) {
-			reader.cancel().catch(() => {});
+			// Await the cancel: the scope teardown it triggers (unlisten,
+			// channel unregister, resource close, cancel command) must finish
+			// before the consumer's `for await` returns. Firing it and moving
+			// on lets an unmount or an app quit drop the close on the floor.
+			await reader.cancel().catch((error) => {
+				// A `break` cannot receive an error: the loop is already gone, so
+				// there is nothing to throw to. Logged with its cause instead of
+				// discarded — a teardown that did not happen must not look like
+				// one that did.
+				console.error(
+					"[tauri-link] Stream teardown failed (listener/channel/resource may still be open).",
+					error,
+				);
+			});
 		} else {
 			reader.releaseLock();
 		}

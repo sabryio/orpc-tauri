@@ -1,9 +1,9 @@
 import { Effect, Exit } from "effect";
 import { describe, expect, it, vi } from "vitest";
-import { EffectTauriLink } from "./link";
-import { TauriLink } from "./public-api";
-import { validateContract } from "./resolvers/contract-validator";
-import { createMockInvoker } from "./testing/mock-services";
+import { EffectTauriLink } from "./link.ts";
+import { TauriLink } from "./public-api.ts";
+import { validateContract } from "./resolvers/contract-validator.ts";
+import { createMockInvoker } from "./testing/mock-services.ts";
 
 // The duplex tests run TauriLink's live streaming path end-to-end, which
 // constructs Channels through TauriChannelFactoryLive → the real Tauri
@@ -226,6 +226,13 @@ describe("TauriLink public API", () => {
 			},
 		};
 
+		/**
+		 * Hand-rolled `invoke` seam, kept on purpose: the other streaming tests
+		 * use Tauri's own mocks, but this rig reproduces a *rejected* command by
+		 * throwing inside a per-command closure, and under `mockIPC` that
+		 * rejection arrives with an empty cause, which would change what the
+		 * test asserts. Not an oversight.
+		 */
 		/** Recorded `invoke` calls: command + args, in order. */
 		type Invocation = { command: string; args?: Record<string, unknown> };
 
@@ -408,11 +415,10 @@ describe("TauriLink public API", () => {
 			await session.next();
 
 			await expect(session.send({ text: "hi" })).rejects.toMatchObject({
-				// The Tauri code isn't an oRPC standard code → the converter's
-				// fallback keeps it in `data.originalCode`.
-				code: "INTERNAL_SERVER_ERROR",
+				// Rust owns the code: it crosses the IPC boundary verbatim, so a
+				// contract that declares VALIDATION_ERROR can narrow on it.
+				code: "VALIDATION_ERROR",
 				message: "text too long",
-				data: { originalCode: "VALIDATION_ERROR", data: undefined },
 			});
 			expect(invocations).toContainEqual({ command: "chat_session_send" });
 		});

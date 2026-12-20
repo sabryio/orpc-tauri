@@ -17,7 +17,7 @@
  * in emitted `.d.ts` output of whichever entrypoint a consumer imports.
  * Keep all three copies identical.
  */
-import type { ProgressInfo } from "./streaming/progress-types";
+import type { ProgressInfo } from "./streaming/progress-types.ts";
 
 declare module "@orpc/client" {
 	interface ClientOptions<T> {

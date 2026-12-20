@@ -5,6 +5,7 @@ use std::time::Duration;
 use tauri::ipc::Channel;
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct UploadFileInput {
     pub content: Vec<u8>, // Raw bytes from Uint8Array
     pub filename: String,
@@ -50,6 +51,7 @@ pub async fn upload_file(input: UploadFileInput) -> Result<UploadFileOutput, App
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DownloadFileInput {
     /// Total bytes to generate (demo command — no real file I/O).
     /// Capped at 2 MB server-side regardless of the requested value.

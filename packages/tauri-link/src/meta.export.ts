@@ -24,11 +24,12 @@
  */
 
 // Meta module - Contract metadata utilities
-export { extractTauriMeta, tauri } from "./metadata";
+export { extractTauriMeta, tauri } from "./metadata.ts";
 
 export type {
 	MetaPlugin,
+	TauriCancelConfig,
 	TauriMeta,
 	TauriResourceConfig,
 	TauriTransportConfig,
-} from "./types";
+} from "./types.ts";

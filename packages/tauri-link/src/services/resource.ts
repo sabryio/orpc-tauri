@@ -1,7 +1,7 @@
 import { Effect } from "effect";
-import type { TauriInvokeError } from "../errors";
-import type { RustResourceHandle } from "../resource-handle";
-import { TauriInvoker } from "./invoker";
+import type { TauriInvokeError } from "../errors.ts";
+import type { RustResourceHandle } from "../resource-handle.ts";
+import { TauriInvoker } from "./invoker.ts";
 
 /**
  * Built-in Tauri command that drops an entry from the Rust resource table.
