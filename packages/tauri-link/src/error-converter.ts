@@ -1,28 +1,28 @@
-import {
-	type AnyORPCError,
-	COMMON_ERROR_STATUS_MAP,
-	ORPCError,
-} from "@orpc/client";
+import type { AnyORPCError } from "@orpc/client";
+import * as orpcClient from "@orpc/client";
 
 /**
- * Normalizes a runtime error code so it resolves to a real HTTP status in
- * `COMMON_ERROR_STATUS_MAP`: known standard codes pass through, legacy
- * aliases are mapped, and unknown codes fall back to INTERNAL_SERVER_ERROR
- * (the original value stays in `data.originalCode` so nothing is lost).
+ * `@orpc/client` renamed `COMMON_ERROR_STATUS_MAP` to `COMMON_ERROR_STATUSES`
+ * in 2.0.0-beta.55 (middleapi/orpc#2550) with no deprecated alias, so a static
+ * named import of either name throws on the other beta. The package must load
+ * against whatever client the *app* installs, so the value is read off the
+ * namespace instead of being bound at compile time.
  */
-function toErrorCode(code: string): string {
-	if (code === "INTERNAL" || code === "INTERNAL_ERROR") {
-		return "INTERNAL_SERVER_ERROR";
-	}
-	if (code in COMMON_ERROR_STATUS_MAP) return code;
-	return "INTERNAL_SERVER_ERROR";
-}
+const ORPCError = orpcClient.ORPCError;
 
 /**
  * Converts Effect errors and Tauri error payloads to ORPCError.
  *
- * Handles unwrapping of Effect errors (TauriInvokeError.cause),
- * preserving Tauri error structure (code/message/data/defined).
+ * Ordering matters: an `ORPCError` already has `code` and `message` strings,
+ * so the Tauri-payload branch below would match it first and rebuild it,
+ * silently rewriting its code and dropping its `cause`. The identity check
+ * therefore runs before the payload check.
+ *
+ * The Rust side owns the error codes: `AppError` serializes
+ * `{ defined, code, message, data }` and the contract declares the same codes
+ * in `.errors(...)`. Over IPC there is no HTTP status to map to, so the code
+ * and data cross the boundary verbatim — rewriting them is what breaks
+ * `isDefinedError` and `switch (error.code)` on the consumer side.
  */
 export function toORPCError(error: unknown): AnyORPCError {
 	// Timeout budget exceeded (tauri.timeout meta)
@@ -70,6 +70,12 @@ export function toORPCError(error: unknown): AnyORPCError {
 			? error.cause
 			: error;
 
+	// Already an ORPCError — raised by a custom `invoke`, a middleware, or an
+	// earlier boundary. Pass it through untouched.
+	if (unwrapped instanceof ORPCError) {
+		return unwrapped;
+	}
+
 	// Tauri error payload: {code, message, data?, defined?}
 	if (
 		typeof unwrapped === "object" &&
@@ -86,31 +92,35 @@ export function toORPCError(error: unknown): AnyORPCError {
 			defined?: boolean;
 		};
 
-		const normalizedCode = toErrorCode(tauriError.code);
-		const orpcError = new ORPCError(normalizedCode, {
+		const orpcError = new ORPCError(tauriError.code, {
 			message: tauriError.message,
-			data:
-				normalizedCode === tauriError.code
-					? tauriError.data
-					: { originalCode: tauriError.code, data: tauriError.data },
+			data: tauriError.data,
 		});
 
-		// Preserve 'defined' flag for contract-defined errors
+		// Preserve 'defined' flag for contract-defined errors. Plain
+		// assignment: `defined` is an ordinary writable property on
+		// ORPCError and the library may still want to touch it.
 		if (tauriError.defined === true) {
-			Object.defineProperty(orpcError, "defined", {
-				value: true,
-				writable: false,
-				enumerable: true,
-				configurable: false,
-			});
+			(orpcError as unknown as { defined: boolean }).defined = true;
 		}
 
 		return orpcError;
 	}
 
-	// Already an ORPCError
-	if (unwrapped instanceof ORPCError) {
-		return unwrapped;
+	// A payload that carries a message but no code (an SSE-style error
+	// envelope from a Rust stream, for example). Surface the message rather
+	// than degrading to "Unknown error".
+	if (
+		typeof unwrapped === "object" &&
+		unwrapped !== null &&
+		"message" in unwrapped &&
+		typeof (unwrapped as Record<string, unknown>).message === "string" &&
+		(unwrapped as { message: string }).message.trim() !== ""
+	) {
+		return new ORPCError("INTERNAL_SERVER_ERROR", {
+			message: (unwrapped as { message: string }).message,
+			cause: unwrapped,
+		});
 	}
 
 	// Tauri rejects commands with the raw serialized payload — often a JSON

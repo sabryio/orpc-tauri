@@ -1,8 +1,8 @@
 import { Cause, Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import { TauriInvokeError } from "../errors";
-import { TauriInvoker } from "./invoker";
-import { createMockInvoker } from "../testing/mock-services";
+import { TauriInvokeError } from "../errors.ts";
+import { TauriInvoker } from "./invoker.ts";
+import { createMockInvoker } from "../testing/mock-services.ts";
 
 describe("TauriInvoker", () => {
   it("should successfully invoke command and return result", async () => {

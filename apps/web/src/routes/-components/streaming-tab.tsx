@@ -12,6 +12,7 @@ import { useState, useRef } from "react";
 import { toast } from "sonner";
 import { EventCard } from "./event-card";
 import { CodeBlock } from "@/components/code-block";
+import { useStreamAbort } from "@/hooks/use-stream-abort";
 import { useStreamEvents } from "@/hooks/use-stream-events";
 import { client } from "@/rpc";
 import type { AppEvent } from "@/rpc/contract";
@@ -72,12 +73,16 @@ export function StreamingTab() {
   const [asyncError, setAsyncError] = useState<string | null>(null);
   const [asyncFinished, setAsyncFinished] = useState(false);
   const cancelRef = useRef<(() => void) | null>(null);
+  // One controller for every stream this tab starts: a new stream aborts the
+  // previous one and unmounting aborts whatever is live. Without this the demo
+  // leaks a stream per click and its own X button cannot stop it.
+  const nextSignal = useStreamAbort();
 
   const handleStartEmitListen = () =>
     stream.startStream(
       () =>
         client.stream.stream_events(undefined, {
-          signal: new AbortController().signal,
+          signal: nextSignal(),
         }),
       "Stream completed!",
     );
@@ -86,7 +91,7 @@ export function StreamingTab() {
     channelStream.startStream(
       () =>
         client.stream.stream_events_channel(undefined, {
-          signal: new AbortController().signal,
+          signal: nextSignal(),
         }),
       "Channel stream completed!",
     );
@@ -97,7 +102,8 @@ export function StreamingTab() {
     setAsyncError(null);
     setAsyncFinished(false);
 
-    const cancel = consumeAsyncIterator(client.stream.stream_events(), {
+    const signal = nextSignal();
+    const cancel = consumeAsyncIterator(client.stream.stream_events(undefined, { signal }), {
       onEvent: (event) => {
         const meta = getEventMeta(event);
         setAsyncEvents((prev) => [

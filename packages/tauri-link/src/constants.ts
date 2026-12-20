@@ -39,6 +39,13 @@ export const GLOBAL_EVENT_NAMES = {
 export const ORPC_SYMBOLS = {
 	/** Symbol identifying AsyncIterator schema in oRPC */
 	ASYNC_ITERATOR: "ORPC_ASYNC_ITERATOR_OBJECT_SCHEMA_DETAILS" as const,
+	/**
+	 * Stable fragment of the symbol description. oRPC's exact string is not
+	 * public API and has already changed shape once; matching the fragment
+	 * keeps streaming detection working if it is renamed again (a miss here
+	 * silently turns every stream into a unary call).
+	 */
+	ASYNC_ITERATOR_FRAGMENT: "ASYNC_ITERATOR" as const,
 } as const;
 
 /**

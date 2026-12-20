@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { TauriLink } from "./public-api";
+import { TauriLink } from "./public-api.ts";
 
 describe("TauriLink - Custom Invoke", () => {
   const contract = {

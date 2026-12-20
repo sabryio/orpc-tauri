@@ -52,6 +52,12 @@ cargo tauri build
 - AppError must serialize to match oRPC error format (code field required)
 - Tauri commands cannot return `impl Trait`, must use concrete types or Box<dyn>
 - Stream cleanup: SSE listeners removed by frontend, channels auto-close on drop
+- Every package a test imports must be declared in that package's manifest. The
+  workspace hoists, so an undeclared import resolves on the machine that installed
+  last and fails on a clean clone: `packages/tauri-link` imported `@orpc/contract`
+  in seven test files with only `@orpc/client` declared, and `apps/web` rendered
+  JSX without declaring `react`. Both were green locally and both failed on a
+  fresh `bun install` - if you add an import, add the line.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._
 

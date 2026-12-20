@@ -1,13 +1,14 @@
 import { Effect } from "effect";
-import { METADATA_KEYS, ORPC_SYMBOLS } from "../constants";
-import { MissingCommandMetadataError, ProcedureNotFoundError } from "../errors";
-import { extractTauriMeta } from "../metadata";
+import { METADATA_KEYS, ORPC_SYMBOLS } from "../constants.ts";
+import { MissingCommandMetadataError, ProcedureNotFoundError } from "../errors.ts";
+import { extractTauriMeta } from "../metadata.ts";
 import type {
 	Contract,
 	ORPCMeta,
+	TauriCancelConfig,
 	TauriResourceConfig,
 	TauriTransportConfig,
-} from "../types";
+} from "../types.ts";
 
 /**
  * Resolves procedure metadata from contract paths.
@@ -86,10 +87,14 @@ export class ProcedureResolver {
 		const standard = (outputSchema as Record<string, unknown>)["~standard"];
 		if (!standard || typeof standard !== "object") return false;
 
-		const symbols = Object.getOwnPropertySymbols(standard);
-		return symbols.some((sym) =>
-			sym.toString().includes(ORPC_SYMBOLS.ASYNC_ITERATOR),
-		);
+		// Match the stable fragment of the symbol description rather than the
+		// full string: oRPC's internal name is not public API, and a silent
+		// miss here degrades every streaming procedure to a unary call.
+		const fragment = ORPC_SYMBOLS.ASYNC_ITERATOR_FRAGMENT;
+		return Object.getOwnPropertySymbols(standard).some((sym) => {
+			const description = sym.description ?? sym.toString();
+			return description.toUpperCase().includes(fragment);
+		});
 	}
 
 	/**
@@ -129,6 +134,18 @@ export class ProcedureResolver {
 
 		const tauriMeta = extractTauriMeta(procedure);
 		return tauriMeta?.timeout;
+	}
+
+	/**
+	 * Get resource lifecycle configuration, from `tauri.resource()` meta.
+	 * Undefined means the procedure is not resource-backed (no auto-close).
+	 */
+	getCancel(path: readonly string[]): TauriCancelConfig | undefined {
+		const procedure = this.resolve(path);
+		if (!procedure) return undefined;
+
+		const tauriMeta = extractTauriMeta(procedure);
+		return tauriMeta?.cancel;
 	}
 
 	/**

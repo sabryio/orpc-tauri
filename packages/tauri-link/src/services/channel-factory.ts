@@ -1,6 +1,6 @@
 import { Channel } from "@tauri-apps/api/core";
 import { Context, Effect, Layer } from "effect";
-import { TauriInvokeError } from "../errors";
+import { TauriInvokeError } from "../errors.ts";
 
 /**
  * Service for creating Tauri channels with typed error handling.

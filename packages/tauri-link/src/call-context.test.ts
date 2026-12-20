@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { injectContextArg, resolveCallContext } from "./call-context";
-import { TauriLink } from "./public-api";
+import { injectContextArg, resolveCallContext } from "./call-context.ts";
+import { TauriLink } from "./public-api.ts";
 
 describe("call-context helpers", () => {
 	it("resolveCallContext returns undefined when neither side provides one", () => {

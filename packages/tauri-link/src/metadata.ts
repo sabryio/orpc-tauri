@@ -1,6 +1,6 @@
-import { camelCase } from "./casing";
-import { METADATA_KEYS } from "./constants";
-import type { MetaPlugin, TauriMeta, TauriTransportConfig } from "./types";
+import { camelCase } from "./casing.ts";
+import { METADATA_KEYS } from "./constants.ts";
+import type { MetaPlugin, TauriMeta, TauriTransportConfig } from "./types.ts";
 
 // ============================================================================
 // Merge Logic
@@ -25,6 +25,7 @@ function mergeTauriMeta(incoming: TauriMeta, current?: TauriMeta): TauriMeta {
 		transport: incoming.transport ?? current?.transport,
 		timeout: incoming.timeout ?? current?.timeout,
 		resource: incoming.resource ?? current?.resource,
+		cancel: incoming.cancel ?? current?.cancel,
 		debug: incoming.debug ?? current?.debug,
 	};
 }
@@ -53,6 +54,7 @@ export const tauri = ((incoming: Partial<TauriMeta>): MetaPlugin => ({
 	): MetaPlugin;
 	timeout(timeout: TauriMeta["timeout"]): MetaPlugin;
 	resource(config?: NonNullable<TauriMeta["resource"]>): MetaPlugin;
+	cancel(command: string): MetaPlugin;
 	debug(debug: TauriMeta["debug"]): MetaPlugin;
 };
 
@@ -141,6 +143,13 @@ tauri.timeout = (timeout): MetaPlugin => tauri({ timeout });
 tauri.resource = (config): MetaPlugin => tauri({ resource: config ?? {} });
 
 tauri.debug = (debug): MetaPlugin => tauri({ debug });
+
+/**
+ * Names the Rust command that stops a stream which announced no
+ * `handle:<rid>`. Without it (or a resource handle) an early consumer exit
+ * stops at the client and the Rust task keeps running.
+ */
+tauri.cancel = (command: string): MetaPlugin => tauri({ cancel: { command } });
 
 // ============================================================================
 // Helper Functions

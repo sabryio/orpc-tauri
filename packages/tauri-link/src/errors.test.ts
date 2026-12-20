@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { toORPCError } from "./error-converter";
+import { toORPCError } from "./error-converter.ts";
 import {
 	AbortError,
 	StreamError,
 	TauriInvokeError,
 	TauriListenError,
 	ValidationError,
-} from "./errors";
+} from "./errors.ts";
 
 describe("TauriInvokeError", () => {
 	it("should create error with command, input, and cause", () => {

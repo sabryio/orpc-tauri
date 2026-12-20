@@ -1,10 +1,10 @@
 import { Effect, Layer, Stream } from "effect";
 import { describe, expect, it } from "vitest";
-import { TauriInvoker } from "../services/invoker";
-import { TauriListener } from "../services/listener";
-import { createEventStream, type EventStreamConfig } from "./event-stream";
-import type { ProgressInfo } from "./progress-types";
-import { EVENT_META_SYMBOL, type EventMeta, type SseEvent } from "./sse-types";
+import { TauriInvoker } from "../services/invoker.ts";
+import { TauriListener } from "../services/listener.ts";
+import { createEventStream, type EventStreamConfig } from "./event-stream.ts";
+import type { ProgressInfo } from "./progress-types.ts";
+import { EVENT_META_SYMBOL, type EventMeta, type SseEvent } from "./sse-types.ts";
 
 describe("createEventStream", () => {
 	it("should emit data events from the stream", async () => {
@@ -146,7 +146,7 @@ describe("createEventStream", () => {
 		expect(Array.from(results)).toEqual(["first"]);
 	});
 
-	it("should pass streamId and eventNames to invoke", async () => {
+	it("should pass streamId to invoke, and eventNames only when named", async () => {
 		let capturedArgs: Record<string, unknown> = {};
 
 		const mockInvoker = Layer.succeed(
@@ -198,8 +198,11 @@ describe("createEventStream", () => {
 		);
 
 		expect(capturedArgs).toHaveProperty("input", "test");
+		// The stream id always rides the args; the event-name map is injected
+		// only when the contract named its parameter, because otherwise the
+		// Rust side derives the names from the id.
 		expect(capturedArgs).toHaveProperty("streamId", "unique-123");
-		expect(capturedArgs).toHaveProperty("eventNames");
+		expect(capturedArgs).not.toHaveProperty("eventNames");
 	});
 
 	it("should preserve SSE metadata on emitted events", async () => {
@@ -265,7 +268,6 @@ describe("createEventStream", () => {
 
 		// Check that metadata symbol is attached (old implementation behavior)
 		const meta = (value as Record<symbol, EventMeta>)[EVENT_META_SYMBOL];
-		expect(meta).toBeDefined();
 		expect(meta.id).toBe("event-42");
 		expect(meta.retry).toBe(3000);
 	});

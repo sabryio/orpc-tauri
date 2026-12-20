@@ -1,16 +1,17 @@
 import { Effect, type Stream } from "effect";
-import type { StreamError } from "../errors";
-import { TauriChannelFactory } from "../services/channel-factory";
-import type { TauriInvoker } from "../services/invoker";
-import { parseProgress } from "./progress";
-import type { ProgressInfo } from "./progress-types";
+import type { StreamError } from "../errors.ts";
+import { TauriChannelFactory } from "../services/channel-factory.ts";
+import type { TauriInvoker } from "../services/invoker.ts";
+import { parseProgress } from "./progress.ts";
+import type { ProgressInfo } from "./progress-types.ts";
 import {
 	captureHandleAnnouncement,
 	createQueueStream,
 	forkInvoke,
 	type ResourceRidSlot,
-	resourceTeardown,
-} from "./stream-utils";
+	type StreamLifecycle,
+	streamTeardown,
+} from "./stream-utils.ts";
 
 /**
  * SSE event payload structure from Tauri channels.
@@ -50,7 +51,7 @@ export const createChannelStream = <T>(
 	paramName: string,
 	onProgress?: (info: ProgressInfo) => void,
 	progressParser?: (comment: string) => ProgressInfo | undefined,
-	resource?: { readonly autoClose?: boolean },
+	lifecycle?: StreamLifecycle,
 	onHandle?: (rid: number) => void,
 ): Stream.Stream<T, StreamError, TauriInvoker | TauriChannelFactory> =>
 	createQueueStream<T, TauriInvoker | TauriChannelFactory>((emit) =>
@@ -120,7 +121,7 @@ export const createChannelStream = <T>(
 					// Resource-backed streams: on abnormal exit (abort, failure,
 					// early `.return()`), close the announced rid — cancels the
 					// Rust task. Normal completion: Rust owns its lifecycle.
-					yield* resourceTeardown(ridSlot, resource, exit);
+					yield* streamTeardown(ridSlot, lifecycle, exit);
 				}),
 			);
 
@@ -139,7 +140,11 @@ export const createChannelStream = <T>(
 				if (msg.event === "message" && msg.data !== undefined) {
 					emit.value(msg.data);
 				} else if (msg.event === "error") {
-					emit.error(msg.error ?? msg);
+					// `error` carries a thrown value; `data` carries the payload of
+					// an SSE-style error envelope (`{ event: "error", data: { message } }`),
+					// which is what the Rust demo commands send. Reading both keeps
+					// the message instead of degrading to "Unknown error".
+					emit.error(msg.error ?? msg.data ?? msg);
 				} else if (msg.event === "done") {
 					emit.done();
 				} else if (msg.comment) {

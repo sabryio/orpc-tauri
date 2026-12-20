@@ -162,9 +162,8 @@ Design tokens: `packages/ui/src/styles/globals.css` · Component config: `packag
 | Document                                                                     | Scope                                                    |
 | ---------------------------------------------------------------------------- | -------------------------------------------------------- |
 | [`packages/tauri-link/README.md`](./packages/tauri-link/README.md)           | Full TauriLink guide — contracts, streaming, errors, API |
-| [`docs/ORPC_ERROR_HANDLING.md`](./docs/ORPC_ERROR_HANDLING.md)               | Error handling patterns                                  |
 | [`docs/CUSTOM_LINK_IMPLEMENTATION.md`](./docs/CUSTOM_LINK_IMPLEMENTATION.md) | Link architecture deep dive                              |
-| [`docs/OPENAPI_LINK_GUIDE.md`](./docs/OPENAPI_LINK_GUIDE.md)                 | OpenAPI-style link guide                                 |
+| [`notes/`](./notes)                                                          | Research notes, not project documentation (see below)     |
 | `AGENTS.md` (per workspace)                                                  | Conventions and AI context                               |
 
 ## Troubleshooting

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { camelCase } from "./casing";
+import { camelCase } from "./casing.ts";
 
 describe("camelCase", () => {
 	it("converts snake_case to camelCase", () => {

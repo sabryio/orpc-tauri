@@ -49,7 +49,7 @@ export function FileUploadTab() {
 	const downloadAbortRef = useRef<AbortController | null>(null);
 
 	// ---- raw binary download (tauri.binary() convention, §1) ---------------
-	const [rawPath, setRawPath] = useState("Cargo.toml");
+	const [rawPath, setRawPath] = useState("sample.bin");
 	const [rawDownload, setRawDownload] = useState<DownloadState>(
 		INITIAL_DOWNLOAD_STATE,
 	);
@@ -464,7 +464,7 @@ export function FileUploadTab() {
 						<input
 							value={rawPath}
 							onChange={(e) => setRawPath(e.target.value)}
-							placeholder="relative to src-tauri/, e.g. target/debug/&lt;app&gt;.exe"
+							placeholder="file name inside the app data dir — absolute paths and .. are refused"
 							spellCheck={false}
 							className="h-9 min-w-0 flex-1 rounded border border-primary/30 bg-background/60 px-3 font-mono text-xs outline-none focus:border-primary/60"
 						/>

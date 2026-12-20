@@ -1,8 +1,8 @@
 import { Effect } from "effect";
-import { METADATA_KEYS } from "../constants";
-import { ContractValidationError } from "../errors";
-import { extractTauriMeta } from "../metadata";
-import type { Contract, ORPCMeta } from "../types";
+import { METADATA_KEYS } from "../constants.ts";
+import { ContractValidationError } from "../errors.ts";
+import { extractTauriMeta } from "../metadata.ts";
+import type { Contract, ORPCMeta } from "../types.ts";
 
 /**
  * Validates contract structure for duplicate command names.

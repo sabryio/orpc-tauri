@@ -1,9 +1,9 @@
 import { Cause, Effect, Exit, Queue, Stream } from "effect";
 import type { Scope } from "effect/Scope";
-import { StreamError } from "../errors";
-import { TauriInvoker } from "../services/invoker";
-import { closeResource } from "../services/resource";
-import { parseHandleEnvelope } from "./handle";
+import { StreamError } from "../errors.ts";
+import { TauriInvoker } from "../services/invoker.ts";
+import { closeResource } from "../services/resource.ts";
+import { parseHandleEnvelope } from "./handle.ts";
 
 /**
  * Queue emitter interface for abstracting queue operations.
@@ -39,14 +39,31 @@ export const createQueueStream = <T, R>(
 ): Stream.Stream<T, StreamError, R> =>
 	Stream.callback<T, StreamError, R>((queue) =>
 		Effect.gen(function* () {
+			// Envelopes can arrive from a foreign callback (a Tauri channel
+			// message, an event listener) after the consumer has gone: offering
+			// to a shut queue throws inside that callback, where nothing can
+			// catch it. Late envelopes are dropped deliberately — the stream has
+			// already reported its own end, and the Rust task is stopped by the
+			// teardown path (resource close or cancel command).
+			let closed = false;
 			const emit: QueueEmitter<T> = {
-				value: (v) => Queue.offerUnsafe(queue, v),
-				error: (e) =>
+				value: (v) => {
+					if (closed) return;
+					Queue.offerUnsafe(queue, v);
+				},
+				error: (e) => {
+					if (closed) return;
+					closed = true;
 					Queue.failCauseUnsafe(
 						queue,
 						Cause.fail(new StreamError({ cause: e })),
-					),
-				done: () => Queue.endUnsafe(queue),
+					);
+				},
+				done: () => {
+					if (closed) return;
+					closed = true;
+					Queue.endUnsafe(queue);
+				},
 			};
 
 			yield* setup(emit);
@@ -120,38 +137,72 @@ export const captureHandleAnnouncement = (
 };
 
 /**
- * Abnormal scope exit = stream exited without `done` — consumer abort,
- * failure, or early `.return()`. On such an exit (and otherwise never),
- * the announced Rust resource is closed server-side: `Resource.close`
- * cancels the Rust task via its owning token.
+ * Everything a stream needs to stop its Rust task on an abnormal exit.
  *
- * Best-effort, but never silent: a failed close leaves the Rust task
- * running, so the failure is logged loudly with its cause and the most
- * common fix (capability grant). The stream's own exit cause is preserved —
- * this must not mask it, so the finalizer error channel stays `never`.
+ * - `resource`: the announced `handle:<rid>` is closed (`Resource.close`
+ *   cancels the Rust task through its owning token).
+ * - `cancel`: for commands that never announce a handle, the named Rust
+ *   command is invoked with the same args the stream was started with.
  */
-export const resourceTeardown = (
+export interface StreamLifecycle {
+	readonly resource?: { readonly autoClose?: boolean };
+	readonly cancel?: { readonly command: string };
+	readonly cancelInput?: unknown;
+}
+
+/**
+ * Abnormal scope exit = stream exited without `done` — consumer abort,
+ * failure, or early `.return()`. On such an exit (and otherwise never) the
+ * Rust task is stopped server-side, by closing the announced resource or, if
+ * there is none, by invoking the declared cancel command.
+ *
+ * Best-effort, but never silent: a failed stop leaves the Rust task running,
+ * so the failure is logged loudly with its cause. The stream's own exit cause
+ * is preserved — this must not mask it, so the finalizer error channel stays
+ * `never`.
+ */
+export const streamTeardown = (
 	slot: ResourceRidSlot,
-	resource: { readonly autoClose?: boolean } | undefined,
+	lifecycle: StreamLifecycle | undefined,
 	exit: Exit.Exit<unknown, unknown>,
 ): Effect.Effect<void, never, TauriInvoker | Scope> => {
-	const autoClose = resource?.autoClose ?? true;
-	if (!autoClose) return Effect.void;
 	// Normal completion: the Rust side owns its lifecycle (the worker removes
-	// its own resource) — the link never closes on a successful exit.
+	// its own resource) — the link never stops a stream that finished.
 	if (Exit.isSuccess(exit)) return Effect.void;
-	if (slot.rid === undefined) return Effect.void;
 
-	return closeResource(slot.rid).pipe(
-		Effect.catch((error) =>
-			Effect.sync(() => {
-				const cause = describeCloseError(error);
-				console.error(
-					`[tauri-link] Failed to close Rust resource rid=${slot.rid} (Rust task was NOT cancelled — it keeps running). Cause: ${cause} Most common fix: add "core:resources:allow-close" to the app's src-tauri/capabilities/*.json.`,
-				);
-			}),
-		),
-	);
+	const autoClose = lifecycle?.resource?.autoClose ?? true;
+	const rid = slot.rid;
+
+	if (autoClose && rid !== undefined) {
+		return closeResource(rid).pipe(
+			Effect.catch((error) =>
+				Effect.sync(() => {
+					const cause = describeCloseError(error);
+					console.error(
+						`[tauri-link] Failed to close Rust resource rid=${rid} (Rust task was NOT cancelled — it keeps running). Cause: ${cause} Most common fix: add "core:resources:allow-close" to the app's src-tauri/capabilities/*.json.`,
+					);
+				}),
+			),
+		);
+	}
+
+	const cancelCommand = lifecycle?.cancel?.command;
+	if (cancelCommand === undefined) return Effect.void;
+
+	return Effect.gen(function* () {
+		const invoker = yield* TauriInvoker;
+		yield* invoker
+			.invoke(cancelCommand, lifecycle?.cancelInput as Record<string, unknown>)
+			.pipe(
+				Effect.catch((error) =>
+					Effect.sync(() => {
+						console.error(
+							`[tauri-link] Failed to invoke cancel command "${cancelCommand}" (Rust task keeps running). Cause: ${describeCloseError(error)}`,
+						);
+					}),
+				),
+			);
+	});
 };
 
 /**
